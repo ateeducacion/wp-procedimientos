@@ -23,10 +23,10 @@ if ( ! function_exists( 'prc_sweetalert_vendor' ) ) {
 	 * —jsDelivr minifica al vuelo, así que el hash del paquete no tiene por qué
 	 * coincidir—:
 	 *
-	 *   curl -s https://cdn.jsdelivr.net/npm/sweetalert2@11.26.25/dist/sweetalert2.all.min.js \
+	 *   curl -s https://cdn.jsdelivr.net/npm/sweetalert2@11.26.26/dist/sweetalert2.all.min.js \
 	 *     | openssl dgst -sha384 -binary | openssl base64 -A
 	 *
-	 * Calculado el 2026-09-13, dos veces y con el mismo resultado. Se usa el
+	 * Calculado el 2026-12-01, dos veces y con el mismo resultado. Se usa el
 	 * paquete `all`, que trae los estilos dentro: un fichero, un hash y una
 	 * ruta que el mu-plugin de desarrollo sabe reescribir; una hoja aparte
 	 * sería una URL más que anclar sin ganar nada.
@@ -39,9 +39,9 @@ if ( ! function_exists( 'prc_sweetalert_vendor' ) ) {
 	 */
 	function prc_sweetalert_vendor(): array {
 		return array(
-			'url' => 'https://cdn.jsdelivr.net/npm/sweetalert2@11.26.25/dist/sweetalert2.all.min.js',
-			'ver' => '11.26.25',
-			'sri' => 'sha384-nLoOnA/BDh8A/jxqtckg4DumuCGOBYUnNJLZdQz/zfYNp3wcjGSoWTAzgko06G/2',
+			'url' => 'https://cdn.jsdelivr.net/npm/sweetalert2@11.26.26/dist/sweetalert2.all.min.js',
+			'ver' => '11.26.26',
+			'sri' => 'sha384-YSynQEAHJheMtXcWX0UbcX9moVoO5lqUapIunmQ0nJIYuYW3CdpHh4ckF/Loiasx',
 		);
 	}
 }

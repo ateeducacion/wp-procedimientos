@@ -6,7 +6,7 @@
     "@wordpress/env": "^12.3.0",
     "bootstrap": "5.3.9",
     "bootstrap-icons": "1.13.2",
-    "jsdom": "^31.0.1",
+    "jsdom": "^31.2.0",
     "jspdf": "4.2.1",
     "playwright": "^1.65.2",
     "sweetalert2": "11.26.26",

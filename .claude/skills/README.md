@@ -55,7 +55,6 @@ las actualiza y abre un PR cada lunes.
 
 | Skill | Léela antes de | Origen |
 |---|---|---|
-| `security-audit` | Buscar vulnerabilidades explotables en el código: límites de confianza, entrada no fiable, escalada | [`cloudflare/security-audit-skill`](https://github.com/cloudflare/security-audit-skill) |
 | `wp-plugin-security` | Entrada, salida, nonces, capacidades, formularios, ficheros | [`fernandotellado/ai-skills`](https://github.com/fernandotellado/ai-skills) |
 | `github-actions-hardening` | Tocar `.github/workflows/*.yml`: permisos del `GITHUB_TOKEN`, acciones sin fijar, inyección por `pull_request_target` | [`github/awesome-copilot`](https://github.com/github/awesome-copilot) |
 

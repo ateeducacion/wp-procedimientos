@@ -146,3 +146,19 @@ ai_assistance:
   tool: "Codex"
   model: "GPT-6"
 ```
+
+## Adenda — 2026-12-18: nombre temporal para Plugin Check
+
+Composer, el workflow común y el ZIP de Playground pasan al
+[commit integrado del kit](https://github.com/ateeducacion/wp-snippet-app-kit/commit/d0bbc6b0cb1f532fc01c765050e65ad9932d7e0e1d57664a3ac95cd19c4dc5ed).
+El [cambio de Plugin Check](https://github.com/ateeducacion/wp-snippet-app-kit/pull/85)
+añade el prefijo `Snippets - ` al nombre del plugin temporal para admitir
+identificadores cortos. Se conserva `prc-procedimientos` en `Makefile:4`.
+La [prueba 50324613159](https://github.com/ateeducacion/wp-snippet-app-kit/actions/runs/50324613159)
+verificó el archivo y los dos trabajos del consumidor con esa revisión.
+
+```yaml
+ai_assistance:
+  tool: "Codex"
+  model: "GPT-6"
+```

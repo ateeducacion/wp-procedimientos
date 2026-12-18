@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "93214d7b829113449bb081432152fdfc",
+    "content-hash": "4d867c4afcb8ab0cea28552f4d76542f",
     "packages": [],
     "packages-dev": [
         {
@@ -61,12 +61,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/ateeducacion/wp-snippet-app-kit.git",
-                "reference": "d31c1deb4ebed52a5e88c09f1b371421ce058470e798dbf37f274d201887682b"
+                "reference": "d0bbc6b0cb1f532fc01c765050e65ad9932d7e0e1d57664a3ac95cd19c4dc5ed"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ateeducacion/wp-snippet-app-kit/zipball/d31c1deb4ebed52a5e88c09f1b371421ce058470e798dbf37f274d201887682b",
-                "reference": "d31c1deb4ebed52a5e88c09f1b371421ce058470e798dbf37f274d201887682b",
+                "url": "https://api.github.com/repos/ateeducacion/wp-snippet-app-kit/zipball/d0bbc6b0cb1f532fc01c765050e65ad9932d7e0e1d57664a3ac95cd19c4dc5ed",
+                "reference": "d0bbc6b0cb1f532fc01c765050e65ad9932d7e0e1d57664a3ac95cd19c4dc5ed",
                 "shasum": ""
             },
             "require": {
@@ -131,7 +131,7 @@
                 "source": "https://github.com/ateeducacion/wp-snippet-app-kit/tree/main",
                 "issues": "https://github.com/ateeducacion/wp-snippet-app-kit/issues"
             },
-            "time": "2026-12-18T13:14:39+00:00"
+            "time": "2026-12-18T15:07:23+00:00"
         },
         {
             "name": "brain/monkey",

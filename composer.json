@@ -7,7 +7,7 @@
         "php": ">=8.3"
     },
     "require-dev": {
-        "ateeducacion/wp-snippet-app-kit": "dev-main#d31c1deb4ebed52a5e88c09f1b371421ce058470e798dbf37f274d201887682b",
+        "ateeducacion/wp-snippet-app-kit": "dev-main#d0bbc6b0cb1f532fc01c765050e65ad9932d7e0e1d57664a3ac95cd19c4dc5ed",
         "dealerdirect/phpcodesniffer-composer-installer": "^1.0",
         "phpcompatibility/phpcompatibility-wp": "^2.1",
         "phpmd/phpmd": "^3.0",

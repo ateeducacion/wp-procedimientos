@@ -85,7 +85,7 @@
       "step": "unzip",
       "zipFile": {
         "resource": "url",
-        "url": "https://github.com/ateeducacion/wp-snippet-app-kit/archive/d31c1deb4ebed52a5e88c09f1b371421ce058470e798dbf37f274d201887682b.zip"
+        "url": "https://github.com/ateeducacion/wp-snippet-app-kit/archive/d0bbc6b0cb1f532fc01c765050e65ad9932d7e0e1d57664a3ac95cd19c4dc5ed.zip"
       },
       "extractToPath": "/wordpress/wp-content/snippet-app-kit"
     },

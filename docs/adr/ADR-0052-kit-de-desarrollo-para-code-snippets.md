@@ -33,12 +33,6 @@ era un comando aparte en el `Makefile`.
 ofrece estas operaciones a través de un manifiesto. WordPress recibe un bundle
 y tres snippets independientes, como pide la ADR-0001.
 
-En [la CI de la revisión de partida](https://github.com/ateeducacion/wp-procedimientos/actions/runs/49621397747/job/152817390402),
-Plugin Check agotó los 256 MiB de PHP al analizar el bundle. El guion dio
-por buena la ejecución porque solo buscaba hallazgos en la salida de texto.
-En [la primera prueba del nuevo control](https://github.com/ateeducacion/wp-procedimientos/actions/runs/50235096240/job/154941895107)
-el mismo error detuvo el trabajo.
-
 ## Problema
 
 ¿Cómo compartir las herramientas y conservar el orden de arranque, las
@@ -78,29 +72,19 @@ la galería lee únicamente el índice y las imágenes de la ejecución que tom�
 las capturas. Su código procede de la rama principal y se ejecuta en otra
 máquina alojada por GitHub (`.github/workflows/capturas-publicar.yml`).
 
-Los dos blueprints consultan el manifiesto antes de sincronizar y vuelven
-a leerlo en otra petición para comprobar la carga de WordPress. Esto
-incluye los siete shortcodes de `Shell::SHORTCODES`. El kit prepara el
-envoltorio temporal de Plugin Check y exige un informe válido sin errores ni
-avisos. Solo ese proceso de WP-CLI usa hasta 1024 MiB. El workflow común
-ejecuta `make check-wp-env` tras `make up` y antes de iniciar la cobertura.
-Las capturas tienen un entorno independiente.
-
 ## Consecuencias
 
 ### Positivas
 
-- `make check-kit` comprueba el bundle y las referencias de Composer, la
-  CI y Playground. `make check-provision` comprueba el orden de los pasos
-  de Make y Playground, el multisitio y la propagación de los fallos.
+- `make check-bundles` detecta diferencias entre el código generado y el
+  versionado. `make check-provision` comprueba el orden, la opción de
+  multisitio y la propagación de los fallos.
 - El resumen de CI exige también los artefactos de cobertura y las pruebas de
   navegador. La política de umbrales sigue en `codecov.yml`.
 
 ### Negativas
 
 - Para trabajar en local se necesita PHP 8.3 y el kit de `composer.lock`.
-- Hasta que se publique una versión compatible, se fija temporalmente un
-  commit ya integrado con `dev-main#<SHA>`. Composer avisa de este uso.
 - El validador del kit rechaza interpolaciones complejas en cadenas. En
   `CentreCatalogueSync`, `ApplicationQuery` y `Workspace` usamos la forma
   sencilla de interpolar propiedades y variables. Las cuatro consultas
@@ -112,3 +96,53 @@ Las capturas tienen un entorno independiente.
   `assets/css` y `assets/js` se incluyen en el bundle.
 - Los perfiles SPX, la demostración, las capturas y las skills locales siguen
   en este repositorio. El kit distribuye las skills compartidas y sus licencias.
+
+## Adenda — 2026-12-18
+
+Esta adenda recoge los cambios de `64db1965` y `97668746` posteriores a la
+propuesta publicada en `8d48d45f`. Se mantiene la decisión de usar el kit solo
+en desarrollo. Cambian las comprobaciones y la forma de fijar la versión.
+
+### Referencia del kit y provisión
+
+Hasta que haya una versión compatible, `composer.json:10` fija con
+`dev-main#<SHA>` el [commit integrado del kit](https://github.com/ateeducacion/wp-snippet-app-kit/commit/d31c1deb4ebed52a5e88c09f1b371421ce058470e798dbf37f274d201887682b).
+Composer avisa de esa referencia al ejecutar `composer validate`. El control
+obligatorio pasa de `make check-bundles` a `make check-kit`, que incluye el
+anterior y contrasta el lock y la instalación con el workflow y el ZIP de
+Playground (`Makefile:5`, `.github/workflows/ci.yml:19-24,50` y
+[make/common.mk del kit](https://github.com/ateeducacion/wp-snippet-app-kit/blob/d31c1deb4ebed52a5e88c09f1b371421ce058470e798dbf37f274d201887682b/make/common.mk#L215-L224)).
+
+Los dos blueprints leen `snippet-app.json` al sincronizar y vuelven a leerlo
+en otra petición para comprobar los registros antes de preparar los roles
+(`blueprint-local.json:22-30` y `blueprint.json:94-110`). El manifiesto
+incluye los siete shortcodes de las pantallas (`snippet-app.json:64-72`).
+`make check-provision` contrasta la lista con `Shell::SHORTCODES` y verifica
+el orden de ambas secuencias (`scripts/check-provision.mjs:236-267`).
+La vista previa usa el commit del PR para el manifiesto y los cuatro
+directorios (`.github/workflows/playground-preview.yml:28-36`).
+
+### Plugin Check y capturas
+
+En [la CI de la revisión inicial](https://github.com/ateeducacion/wp-procedimientos/actions/runs/49621397747/job/152817390402),
+Plugin Check agotó los 256 MiB de PHP. El recuento de avisos de
+`6c1abe24:Makefile:264-277` dio la ejecución por buena. En
+[la primera prueba del nuevo control](https://github.com/ateeducacion/wp-procedimientos/actions/runs/50235096240/job/154941895107)
+el mismo error detuvo el trabajo.
+
+El kit sustituye al envoltorio y al veredicto locales de `64db1965`.
+Solo el proceso de WP-CLI que analiza los snippets puede usar hasta
+1024 MiB. Se exige que termine bien y que el informe sea válido y esté
+libre de errores y avisos (`Makefile:4,60-61` y
+[comprobador del kit](https://github.com/ateeducacion/wp-snippet-app-kit/blob/d31c1deb4ebed52a5e88c09f1b371421ce058470e798dbf37f274d201887682b/make/check-plugin.sh#L80-L85)).
+El [workflow común](https://github.com/ateeducacion/wp-snippet-app-kit/blob/d31c1deb4ebed52a5e88c09f1b371421ce058470e798dbf37f274d201887682b/.github/workflows/app-ci.yml#L185-L195)
+ejecuta `make check-wp-env` tras `make up` y antes de la cobertura.
+Las capturas conservan un entorno propio y su informe sigue siendo
+obligatorio (`.github/workflows/capturas.yml:42-66` y
+`.github/workflows/ci.yml:80-86,143`).
+
+```yaml
+ai_assistance:
+  tool: "Codex"
+  model: "GPT-6"
+```

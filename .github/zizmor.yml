@@ -1,0 +1,6 @@
+# GitHub uses the kit release tag. The other actions must be pinned by SHA.
+rules:
+  unpinned-uses:
+    config:
+      policies:
+        ateeducacion/wp-snippet-app-kit/.github/workflows/app-ci.yml: ref-pin

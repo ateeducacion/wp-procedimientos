@@ -253,7 +253,7 @@ final class ApplicationQuery {
 		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- los huecos son %s y se preparan; leer unas pocas metas de muchas solicitudes no lo da la API sin cargarlas todas.
 		$filas = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT m.post_id, m.meta_key, m.meta_value FROM {$wpdb->postmeta} m INNER JOIN {$wpdb->posts} p ON p.ID = m.post_id WHERE p.post_type = %s AND p.post_parent = %d AND p.post_status = 'publish' AND m.meta_key IN ({$huecos}) ORDER BY m.meta_id ASC",
+				"SELECT m.post_id, m.meta_key, m.meta_value FROM $wpdb->postmeta m INNER JOIN $wpdb->posts p ON p.ID = m.post_id WHERE p.post_type = %s AND p.post_parent = %d AND p.post_status = 'publish' AND m.meta_key IN ($huecos) ORDER BY m.meta_id ASC",
 				array_merge( array( ApplicationPostType::POST_TYPE, $procedure_id ), $keys )
 			)
 		);

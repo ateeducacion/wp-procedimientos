@@ -19,7 +19,11 @@
     },
     {
       "step": "runPHP",
-      "code": "<?php require_once '/wordpress/wp-load.php'; require '/wordpress/wp-content/prc-dev/scripts/sync-snippets.php';"
+      "code": "<?php require_once '/wordpress/wp-load.php';\n$plugin = require '/wordpress/wp-content/prc-dev/vendor/ateeducacion/wp-snippet-app-kit/src/Dev/load.php';\n$manifest = json_decode( file_get_contents( '/wordpress/wp-content/prc-dev/snippet-app.json' ), true, 512, JSON_THROW_ON_ERROR );\n[ $lines, $failed ] = \\SnippetAppKit\\Dev\\Report::of( \\SnippetAppKit\\Dev\\Sync::run( $plugin, '/wordpress/wp-content/prc-dev/' . $manifest['snippets']['dir'], $manifest['snippets']['tag'] ) );\nif ( $failed ) { throw new Exception( implode( \"\\n\", $lines ) ); }"
+    },
+    {
+      "step": "runPHP",
+      "code": "<?php require_once '/wordpress/wp-load.php';\n$plugin = require '/wordpress/wp-content/prc-dev/vendor/ateeducacion/wp-snippet-app-kit/src/Dev/load.php';\n$manifest = json_decode( file_get_contents( '/wordpress/wp-content/prc-dev/snippet-app.json' ), true, 512, JSON_THROW_ON_ERROR );\n[ $lines, $failed ] = \\SnippetAppKit\\Dev\\Check::run( $plugin, $manifest['check'], $manifest['prefix'] );\nif ( $failed ) { throw new Exception( implode( \"\\n\", $lines ) ); }"
     },
     {
       "step": "runPHP",

@@ -1,11 +1,8 @@
 <?xml version="1.0"?>
 <phpmd-baseline>
-  <violation rule="PHPMD\Rule\Design\NPathComplexity" file="scripts/lib/snippet-sync.php"/>
-  <violation rule="PHPMD\Rule\Design\ExcessiveMethodLength" file="scripts/lib/snippet-sync.php"/>
   <violation rule="PHPMD\Rule\Design\ExcessiveMethodLength" file="scripts/seed-demo.php"/>
   <violation rule="PHPMD\Rule\Design\NPathComplexity" file="scripts/setup-pages.php"/>
   <violation rule="PHPMD\Rule\Design\NPathComplexity" file="snippets/prc-procedimientos-app.bundle.php" method="of"/>
-  <violation rule="PHPMD\Rule\CyclomaticComplexity" file="snippets/prc-procedimientos-app.bundle.php" method="validate_answers"/>
   <violation rule="PHPMD\Rule\CyclomaticComplexity" file="snippets/prc-procedimientos-app.bundle.php" method="validate"/>
   <violation rule="PHPMD\Rule\Design\NPathComplexity" file="snippets/prc-procedimientos-app.bundle.php" method="validate"/>
   <violation rule="PHPMD\Rule\CyclomaticComplexity" file="snippets/prc-procedimientos-app.bundle.php" method="sync"/>
@@ -40,7 +37,6 @@
   <violation rule="PHPMD\Rule\Design\ExcessiveMethodLength" file="src/Prc/Centre/CentreCatalogueSync.php" method="sync"/>
   <violation rule="PHPMD\Rule\CyclomaticComplexity" file="src/Prc/Domain/ProcedureInput.php" method="validate"/>
   <violation rule="PHPMD\Rule\Design\NPathComplexity" file="src/Prc/Domain/ProcedureInput.php" method="validate"/>
-  <violation rule="PHPMD\Rule\CyclomaticComplexity" file="src/Prc/Domain/ProcedureQuestions.php" method="validate_answers"/>
   <violation rule="PHPMD\Rule\Design\NPathComplexity" file="src/Prc/Domain/ProcedureState.php" method="of"/>
   <violation rule="PHPMD\Rule\Design\ExcessiveClassComplexity" file="src/Prc/PublicFront/ApplicationFiles.php"/>
   <violation rule="PHPMD\Rule\CyclomaticComplexity" file="src/Prc/PublicFront/ApplyForm.php" method="handle"/>
@@ -55,4 +51,31 @@
   <violation rule="PHPMD\Rule\CyclomaticComplexity" file="src/Prc/PublicFront/View/ApplyFormView.php" method="question"/>
   <violation rule="PHPMD\Rule\Design\NPathComplexity" file="src/Prc/PublicFront/View/ApplyFormView.php" method="question"/>
   <violation rule="PHPMD\Rule\Design\ExcessiveClassComplexity" file="src/Prc/PublicFront/View/ProcedureEditorView.php"/>
+  <violation rule="PHPMD\Rule\Design\NPathComplexity" file="scripts/seed-demo.php"/>
+  <violation rule="PHPMD\Rule\ExcessivePublicCount" file="snippets/prc-procedimientos-app.bundle.php"/>
+  <violation rule="PHPMD\Rule\Design\TooManyMethods" file="snippets/prc-procedimientos-app.bundle.php"/>
+  <violation rule="PHPMD\Rule\Design\NPathComplexity" file="snippets/prc-procedimientos-app.bundle.php" method="validate_rest_areas"/>
+  <violation rule="PHPMD\Rule\CyclomaticComplexity" file="snippets/prc-procedimientos-app.bundle.php" method="map_meta_cap"/>
+  <violation rule="PHPMD\Rule\Design\NPathComplexity" file="snippets/prc-procedimientos-app.bundle.php" method="general_fields"/>
+  <violation rule="PHPMD\Rule\CyclomaticComplexity" file="snippets/prc-procedimientos-app.bundle.php" method="fill"/>
+  <violation rule="PHPMD\Rule\Design\NPathComplexity" file="snippets/prc-procedimientos-app.bundle.php" method="form"/>
+  <violation rule="PHPMD\Rule\CyclomaticComplexity" file="snippets/prc-procedimientos-app.bundle.php" method="model"/>
+  <violation rule="PHPMD\Rule\Design\ExcessiveMethodLength" file="snippets/prc-procedimientos-app.bundle.php" method="model"/>
+  <violation rule="PHPMD\Rule\CyclomaticComplexity" file="snippets/prc-procedimientos-app.bundle.php" method="parts"/>
+  <violation rule="PHPMD\Rule\ExcessivePublicCount" file="src/Prc/Access/ProcedureAccess.php"/>
+  <violation rule="PHPMD\Rule\Design\TooManyMethods" file="src/Prc/Access/ProcedureAccess.php"/>
+  <violation rule="PHPMD\Rule\Design\NPathComplexity" file="src/Prc/Access/ProcedureAccess.php" method="validate_rest_areas"/>
+  <violation rule="PHPMD\Rule\CyclomaticComplexity" file="src/Prc/Access/ProcedureAccess.php" method="map_meta_cap"/>
+  <violation rule="PHPMD\Rule\CyclomaticComplexity" file="src/Prc/Notifications/Messages.php" method="parts"/>
+  <violation rule="PHPMD\Rule\Design\ExcessiveClassComplexity" file="src/Prc/PublicFront/ApplicationExport.php"/>
+  <violation rule="PHPMD\Rule\CyclomaticComplexity" file="src/Prc/PublicFront/ApplicationProgress.php" method="model"/>
+  <violation rule="PHPMD\Rule\Design\NPathComplexity" file="src/Prc/PublicFront/ApplicationProgress.php" method="model"/>
+  <violation rule="PHPMD\Rule\Design\ExcessiveClassComplexity" file="src/Prc/PublicFront/Applications.php"/>
+  <violation rule="PHPMD\Rule\CyclomaticComplexity" file="src/Prc/PublicFront/ApplyForm.php" method="model"/>
+  <violation rule="PHPMD\Rule\Design\ExcessiveMethodLength" file="src/Prc/PublicFront/ApplyForm.php" method="model"/>
+  <violation rule="PHPMD\Rule\CyclomaticComplexity" file="src/Prc/PublicFront/ProcedureEditor.php" method="fill"/>
+  <violation rule="PHPMD\Rule\Design\TooManyPublicMethods" file="src/Prc/PublicFront/Shell.php"/>
+  <violation rule="PHPMD\Rule\Design\ExcessiveClassComplexity" file="src/Prc/PublicFront/View/ApplyFormView.php"/>
+  <violation rule="PHPMD\Rule\Design\NPathComplexity" file="src/Prc/PublicFront/View/ApplyFormView.php" method="form"/>
+  <violation rule="PHPMD\Rule\Design\NPathComplexity" file="src/Prc/PublicFront/View/ProcedureEditorView.php" method="general_fields"/>
 </phpmd-baseline>

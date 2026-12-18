@@ -198,7 +198,7 @@ final class CentreCatalogueSync {
 				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Compare-and-delete atómico de candado expirado.
 				$deleted = $wpdb->query(
 					$wpdb->prepare(
-						"DELETE FROM {$wpdb->options} WHERE option_name = %s AND option_value = %s",
+						"DELETE FROM $wpdb->options WHERE option_name = %s AND option_value = %s",
 						self::OPTION_LOCK,
 						maybe_serialize( $current )
 					)
@@ -232,7 +232,7 @@ final class CentreCatalogueSync {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Compare-and-delete atómico para liberar candado propio.
 			$deleted = $wpdb->query(
 				$wpdb->prepare(
-					"DELETE FROM {$wpdb->options} WHERE option_name = %s AND option_value = %s",
+					"DELETE FROM $wpdb->options WHERE option_name = %s AND option_value = %s",
 					self::OPTION_LOCK,
 					maybe_serialize( $current )
 				)

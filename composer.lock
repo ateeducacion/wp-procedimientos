@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "d7242b98495e9589285223429ced7a2a",
+    "content-hash": "4d867c4afcb8ab0cea28552f4d76542f",
     "packages": [],
     "packages-dev": [
         {
@@ -54,6 +54,84 @@
                 "source": "https://github.com/antecedent/patchwork/tree/2.2.3"
             },
             "time": "2025-09-17T09:00:56+00:00"
+        },
+        {
+            "name": "ateeducacion/wp-snippet-app-kit",
+            "version": "dev-main",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/ateeducacion/wp-snippet-app-kit.git",
+                "reference": "d0bbc6b0cb1f532fc01c765050e65ad9932d7e0e1d57664a3ac95cd19c4dc5ed"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/ateeducacion/wp-snippet-app-kit/zipball/d0bbc6b0cb1f532fc01c765050e65ad9932d7e0e1d57664a3ac95cd19c4dc5ed",
+                "reference": "d0bbc6b0cb1f532fc01c765050e65ad9932d7e0e1d57664a3ac95cd19c4dc5ed",
+                "shasum": ""
+            },
+            "require": {
+                "ext-json": "*",
+                "ext-tokenizer": "*",
+                "php": ">=8.3"
+            },
+            "require-dev": {
+                "ext-posix": "*",
+                "infection/infection": "^0.35",
+                "justinrainbow/json-schema": "^6.16",
+                "nikic/php-parser": "^5.10",
+                "phpcompatibility/phpcompatibility-wp": "^2.1",
+                "phpmd/phpmd": "^3.0",
+                "phpstan/phpstan": "^2.4",
+                "phpunit/phpcov": "^11.0.4",
+                "phpunit/phpunit": "^12.5",
+                "wp-coding-standards/wpcs": "^3.4"
+            },
+            "default-branch": true,
+            "bin": [
+                "bin/snippet-app"
+            ],
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "SnippetAppKit\\": "src/"
+                }
+            },
+            "autoload-dev": {
+                "psr-4": {
+                    "SnippetAppKit\\Tests\\": "tests/"
+                }
+            },
+            "scripts": {
+                "lint": [
+                    "@lint:phpcs",
+                    "@lint:phpmd",
+                    "@lint:phpstan"
+                ],
+                "lint:phpcs": [
+                    "phpcs"
+                ],
+                "lint:phpmd": [
+                    "@php -d error_reporting='E_ALL & ~E_DEPRECATED & ~E_NOTICE' vendor/bin/phpmd analyze src scripts tests --format text --ruleset phpmd.xml.dist --no-progress --threads 1"
+                ],
+                "lint:phpstan": [
+                    "phpstan analyse --no-progress"
+                ],
+                "test": [
+                    "phpunit"
+                ],
+                "check-public": [
+                    "@php scripts/check-public.php"
+                ]
+            },
+            "license": [
+                "GPL-3.0-or-later"
+            ],
+            "description": "Shared development base for WordPress apps deployed only through Code Snippets: packer, snippet sync, CLI and quality presets.",
+            "support": {
+                "source": "https://github.com/ateeducacion/wp-snippet-app-kit/tree/main",
+                "issues": "https://github.com/ateeducacion/wp-snippet-app-kit/issues"
+            },
+            "time": "2026-12-18T15:07:23+00:00"
         },
         {
             "name": "brain/monkey",
@@ -4674,15 +4752,17 @@
     ],
     "aliases": [],
     "minimum-stability": "stable",
-    "stability-flags": {},
+    "stability-flags": {
+        "ateeducacion/wp-snippet-app-kit": 20
+    },
     "prefer-stable": false,
     "prefer-lowest": false,
     "platform": {
-        "php": ">=8.1"
+        "php": ">=8.3"
     },
     "platform-dev": {},
     "platform-overrides": {
-        "php": "8.1.0"
+        "php": "8.3.0"
     },
-    "plugin-api-version": "2.9.0"
+    "plugin-api-version": "2.11.0"
 }

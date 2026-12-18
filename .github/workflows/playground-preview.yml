@@ -1,27 +1,11 @@
-# Pega en cada PR un enlace que abre ese PR en WordPress Playground.
-#
-# El blueprint que se usa es el de la raíz (`blueprint.json`), con la rama
-# cambiada por la del PR: así lo que se prueba es **el código del PR** y no el
-# de `main`. La sustitución se hace aquí y no en la acción, porque la acción no
-# toca el JSON que le pasas.
-#
-# Por qué `pull_request` y no `pull_request_target`: `pull_request_target`
-# ejecuta el workflow del **base** con permisos de escritura y el código del
-# PR a mano, que es la escalada clásica —un PR desde un fork acaba con un
-# token de escritura—. Con `pull_request` el token de un fork es de solo
-# lectura, así que un PR desde fuera **no recibe comentario**. Se acepta: aquí
-# los PR salen de ramas de este repositorio.
-
+# Read the blueprint as JSON from the exact head. Never check out PR code
+# in the job that writes the preview link.
 name: Playground
-
 on:
   pull_request:
-    types: [ opened, synchronize, reopened ]
+    types: [opened, synchronize, reopened]
 
-# Lo mínimo para editar la descripción del PR y dejar su comentario.
-permissions:
-  contents: read
-  pull-requests: write
+permissions: {}
 
 concurrency:
   group: playground-${{ github.event.pull_request.number }}
@@ -30,33 +14,30 @@ concurrency:
 jobs:
   preview:
     name: Enlace de prueba
-    runs-on: ${{ vars.PRC_RUNNER || 'ubuntu-latest' }}
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
     steps:
-      - uses: actions/checkout@v7
-
-      # El blueprint del PR: el mismo de la raíz, apuntando a esta rama.
-      # `--arg` y no interpolación de shell: el nombre de una rama lo escribe
-      # quien abre el PR y no tiene por qué ser inofensivo.
-      - name: Componer el blueprint de esta rama
+      - name: Componer el blueprint del commit del PR
         id: bp
         env:
-          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          jq -c --arg ref "$HEAD_REF" '
-            (.steps[]? | select(.filesTree?.resource == "git:directory") | .filesTree.ref) = $ref
-          ' blueprint.json > /tmp/blueprint-pr.json
-          {
-            echo 'json<<BLUEPRINT_EOF'
-            cat /tmp/blueprint-pr.json
-            echo
-            echo 'BLUEPRINT_EOF'
-          } >> "$GITHUB_OUTPUT"
-
-      # Fijada al SHA y no a `@trunk`: una etiqueta movible es código de otro
-      # que puede cambiar debajo sin que nadie lo revise.
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/contents/blueprint.json?ref=$HEAD_SHA" \
+            --header 'Accept: application/vnd.github.raw+json' \
+            | jq -cse --arg sha "$HEAD_SHA" '
+                if length != 1 then error("Se esperaba un blueprint") else .[0] end |
+                (.steps[]? | select(.filesTree?.resource == "git:directory") | .filesTree) |= (.ref = $sha | .refType = "commit") |
+                (.steps[]? | select(.path == "/wordpress/wp-content/prc-dev/snippet-app.json") | .data.url) |= sub("/main/"; "/" + $sha + "/")
+              ' > "$RUNNER_TEMP/preview.json"
+          echo "json=$(cat "$RUNNER_TEMP/preview.json")" >> "$GITHUB_OUTPUT"
       - name: Publicar el enlace en el PR
         uses: WordPress/action-wp-playground-pr-preview@6c9250e3acf3cdd454aa9d18f9a3c925a0dad82a
         with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
+          github-token: ${{ github.token }}
           blueprint: ${{ steps.bp.outputs.json }}

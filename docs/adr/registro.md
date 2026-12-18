@@ -136,3 +136,4 @@ envía a la papelera desde el aplicativo—, la
 | [ADR-0049](ADR-0049-firma-electronica-del-justificante-con-autofirma.md) | El procedimiento puede pedir la firma electrónica del justificante, con AutoFirma o subiéndolo firmado | Propuesta | 2026-11-19 |
 | [ADR-0050](ADR-0050-todo-se-edita-hasta-historico.md) | Todo se edita hasta histórico | Propuesta | 2026-11-23 |
 | [ADR-0051](ADR-0051-lo-contestado-no-se-descoloca.md) | Lo contestado no se descoloca al editar los campos | Propuesta | 2026-11-24 |
+| [ADR-0052](ADR-0052-kit-de-desarrollo-para-code-snippets.md) | El kit de desarrollo prepara los snippets y comprueba su carga | Propuesta | 2026-12-18 |

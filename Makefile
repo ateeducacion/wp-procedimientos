@@ -1,7 +1,8 @@
 # Use the version in package-lock.json and keep the original multisite option.
 WP_ENV = npx @wordpress/env
 APP_URL ?= $(PRC_URL)
-SNIPPET_APP_CHECK = check-public check-provision check-skill-index test-js test-plugin-check
+PLUGIN_CHECK_SLUG = prc-procedimientos
+SNIPPET_APP_CHECK = check-kit check-public check-provision check-skill-index test-js
 
 include vendor/ateeducacion/wp-snippet-app-kit/make/common.mk
 
@@ -56,6 +57,9 @@ check-provision: ## Comprueba que la provisión propaga los fallos obligatorios
 	node scripts/check-provision.mjs
 	node --test tests/tools/gallery.test.cjs
 
+.PHONY: check-wp-env
+check-wp-env: check-plugin ## Ejecuta Plugin Check en el entorno de WordPress ya provisionado
+
 capturas: start-if-not-running ## Captura las pantallas en capturas/informe.html
 	@npx playwright install chromium > /dev/null
 	@ONLY="$(ONLY)" node scripts/capturas.mjs
@@ -71,33 +75,6 @@ check-skills: check-skill-index
 
 check-skill-index:
 	cmp .agents/skills/README.md .claude/skills/README.md
-
-test-plugin-check: ## Prueba el veredicto de Plugin Check sin arrancar wp-env
-	sh tests/shell/test-check-plugin-report.sh
-
-# The temporary plugin is only for Plugin Check. See ADR-0001 and ADR-0002.
-# Exclude the readme and external asset rules. Warnings must still fail.
-# Plugin Check exhausted 256 MiB when tokenizing the full bundle in CI.
-PLUGIN_CHECK_SLUG = prc-procedimientos
-PLUGIN_CHECK_DIR = .prc-plugin-check
-
-check-plugin: start-if-not-running bundle ## Pasa WordPress Plugin Check sobre el código de los snippets
-	@$(WP_ENV) run cli wp $(WP_URL) plugin is-installed plugin-check || $(WP_ENV) run cli wp $(WP_URL) plugin install plugin-check
-	@$(WP_ENV) run cli wp $(WP_URL) plugin is-active plugin-check || $(WP_ENV) run cli wp $(WP_URL) plugin activate plugin-check
-	@set -e; \
-	report=$$(mktemp); \
-	trap 'rm -f "$$report"' EXIT; \
-	mkdir $(PLUGIN_CHECK_DIR); \
-	trap 'rm -f "$$report"; rm -rf $(PLUGIN_CHECK_DIR)' EXIT; \
-	mkdir $(PLUGIN_CHECK_DIR)/$(PLUGIN_CHECK_SLUG); \
-	cp snippets/*.php $(PLUGIN_CHECK_DIR)/$(PLUGIN_CHECK_SLUG)/; \
-	php build/plugin-check-wrapper.php $(PLUGIN_CHECK_DIR)/$(PLUGIN_CHECK_SLUG)/$(PLUGIN_CHECK_SLUG).php; \
-	$(WP_ENV) run cli sh -ec 'test ! -e wp-content/plugins/$(PLUGIN_CHECK_SLUG) && cp -R "$(APP_MOUNT)/$(PLUGIN_CHECK_DIR)/$(PLUGIN_CHECK_SLUG)" wp-content/plugins/'; \
-	status=0; \
-	$(WP_ENV) run cli wp $(WP_URL) --exec='ini_set( "memory_limit", "1024M" );' plugin check $(PLUGIN_CHECK_SLUG) \
-		--exclude-checks=plugin_readme,offloading_files --format=ctrf > "$$report" || status=$$?; \
-	$(WP_ENV) run cli rm -rf wp-content/plugins/$(PLUGIN_CHECK_SLUG); \
-	php scripts/check-plugin-report.php "$$status" "$$report"
 
 # Version comes from the CHANGELOG heading, never from the tag: the bundle is
 # committed before tagging, so a tag-derived version could never match it.
@@ -121,4 +98,4 @@ release: ## Etiqueta la versión del CHANGELOG y publica la release en GitHub
 	gh release create "v$(PRC_VERSION)" --title "v$(PRC_VERSION)" --notes-file /tmp/prc-release-notes.md
 	@echo "Publicada v$(PRC_VERSION). Los snippets se despliegan después en el sitio de destino con npm run snippets."
 
-.PHONY: clean destroy logs shell seed-demo snippet-check test-browser test-js profile profile-compare check-public check-provision capturas sync-skill-index check-skill-index test-plugin-check check-plugin release
+.PHONY: clean destroy logs shell seed-demo snippet-check test-browser test-js profile profile-compare check-public check-provision capturas sync-skill-index check-skill-index release

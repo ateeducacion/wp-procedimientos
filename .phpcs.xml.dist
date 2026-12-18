@@ -6,7 +6,6 @@
 	<file>scripts</file>
 	<file>src</file>
 	<file>tests</file>
-	<file>build</file>
 
 	<rule ref="vendor/ateeducacion/wp-snippet-app-kit/config/phpcs.xml"/>
 	<rule ref="WordPress.WP.Capabilities">

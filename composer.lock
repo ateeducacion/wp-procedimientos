@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "dd9bc8fcca9395935154d36b59ffefdc",
+    "content-hash": "93214d7b829113449bb081432152fdfc",
     "packages": [],
     "packages-dev": [
         {
@@ -57,16 +57,16 @@
         },
         {
             "name": "ateeducacion/wp-snippet-app-kit",
-            "version": "v1.0.0",
+            "version": "dev-main",
             "source": {
                 "type": "git",
                 "url": "https://github.com/ateeducacion/wp-snippet-app-kit.git",
-                "reference": "51300c63eba0ffa93828ee30e4019708f25923f9d76537471c9fc0e1741ce5df"
+                "reference": "d31c1deb4ebed52a5e88c09f1b371421ce058470e798dbf37f274d201887682b"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ateeducacion/wp-snippet-app-kit/zipball/51300c63eba0ffa93828ee30e4019708f25923f9d76537471c9fc0e1741ce5df",
-                "reference": "51300c63eba0ffa93828ee30e4019708f25923f9d76537471c9fc0e1741ce5df",
+                "url": "https://api.github.com/repos/ateeducacion/wp-snippet-app-kit/zipball/d31c1deb4ebed52a5e88c09f1b371421ce058470e798dbf37f274d201887682b",
+                "reference": "d31c1deb4ebed52a5e88c09f1b371421ce058470e798dbf37f274d201887682b",
                 "shasum": ""
             },
             "require": {
@@ -86,6 +86,7 @@
                 "phpunit/phpunit": "^12.5",
                 "wp-coding-standards/wpcs": "^3.4"
             },
+            "default-branch": true,
             "bin": [
                 "bin/snippet-app"
             ],
@@ -127,10 +128,10 @@
             ],
             "description": "Shared development base for WordPress apps deployed only through Code Snippets: packer, snippet sync, CLI and quality presets.",
             "support": {
-                "source": "https://github.com/ateeducacion/wp-snippet-app-kit/tree/v1.0.0",
+                "source": "https://github.com/ateeducacion/wp-snippet-app-kit/tree/main",
                 "issues": "https://github.com/ateeducacion/wp-snippet-app-kit/issues"
             },
-            "time": "2026-12-15T05:56:58+00:00"
+            "time": "2026-12-18T13:14:39+00:00"
         },
         {
             "name": "brain/monkey",
@@ -4751,7 +4752,9 @@
     ],
     "aliases": [],
     "minimum-stability": "stable",
-    "stability-flags": {},
+    "stability-flags": {
+        "ateeducacion/wp-snippet-app-kit": 20
+    },
     "prefer-stable": false,
     "prefer-lowest": false,
     "platform": {

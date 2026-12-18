@@ -16,11 +16,12 @@ jobs:
     concurrency:
       group: wp-env-${{ github.repository }}-${{ vars.PRC_RUNNER && vars.PRC_RUNNER != 'ubuntu-latest' && !github.event.pull_request.head.repo.fork && 'shared' || github.run_id }}
       cancel-in-progress: false
-    uses: ateeducacion/wp-snippet-app-kit/.github/workflows/app-ci.yml@v1.0.0
+    uses: ateeducacion/wp-snippet-app-kit/.github/workflows/app-ci.yml@d31c1deb4ebed52a5e88c09f1b371421ce058470e798dbf37f274d201887682b
     permissions:
       contents: read
     with:
       runner: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.PRC_RUNNER || 'ubuntu-latest' }}
+      wp-env-checks: true
 
   checks:
     name: Comprobaciones propias
@@ -46,7 +47,7 @@ jobs:
           COMPOSER_AUTH: '{"github-oauth": {"github.com": "${{ github.token }}"}}'
         run: composer install --prefer-dist --no-progress --no-interaction
       - run: npm ci
-      - run: make check-bundles check-skill-index check-provision test-plugin-check
+      - run: make check-kit check-skill-index check-provision
       - name: Comprobar qué se publica
         env:
           PRC_PUBLIC_RULES: ${{ secrets.PRC_PUBLIC_RULES }}
@@ -78,6 +79,8 @@ jobs:
 
   browser:
     needs: ci
+    # Keep the independent screenshot report for diagnostics when a test fails.
+    if: ${{ !cancelled() }}
     uses: ./.github/workflows/capturas.yml
     permissions:
       contents: read

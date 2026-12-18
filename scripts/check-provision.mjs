@@ -233,6 +233,39 @@ try {
 
 	console.log( 'Provisión: éxito y fallos de los ocho pasos comprobados; solo el idioma es opcional.' );
 
+	// Use the screen registry as the independent source of shortcode names.
+	const manifest = JSON.parse( readFileSync( join( ROOT, 'snippet-app.json' ), 'utf8' ) );
+	const shortcodes = JSON.parse( execFileSync(
+		'php',
+		[ '-r', String.raw`require 'src/Prc/PublicFront/Shell.php'; echo json_encode( array_values( Prc\PublicFront\Shell::SHORTCODES ) );` ],
+		{ cwd: ROOT, encoding: 'utf8' }
+	) );
+	expect(
+		JSON.stringify( manifest.check.shortcodes?.sort() ) === JSON.stringify( shortcodes.sort() ),
+		'los shortcodes del manifiesto no coinciden con los de las pantallas'
+	);
+
+	// Saving and checking snippets require separate WordPress requests.
+	for ( const file of [ 'blueprint.json', 'blueprint-local.json' ] ) {
+		const { steps } = JSON.parse( readFileSync( join( ROOT, file ), 'utf8' ) );
+		const requests = steps.filter( ( step ) => 'runPHP' === step.step );
+		const expected = [ 'Sync::run(', 'Check::run(', ...manifest.provision ];
+		expect(
+			requests.length === expected.length &&
+				expected.every( ( step, index ) => requests[ index ].code.includes( step ) ) &&
+				requests.slice( 0, 2 ).every( ( step ) => step.code.includes( '/snippet-app.json' ) ),
+			`${ file } debe sincronizar, comprobar y provisionar en ese orden con el manifiesto real`
+		);
+		if ( 'blueprint.json' === file ) {
+			const path = `/wordpress/${ manifest.wp_env.mount }/snippet-app.json`;
+			expect(
+				steps.slice( 0, steps.indexOf( requests[ 0 ] ) ).some( ( step ) => 'writeFile' === step.step && step.path === path ),
+				'el blueprint remoto necesita el manifiesto antes de sincronizar'
+			);
+		}
+	}
+	console.log( 'Los dos blueprints respetan el orden de provisión y los shortcodes de las pantallas.' );
+
 	/*
 	 * El workflow de PHPMD no ejecuta phpmd a mano: llama a `make phpmd`
 	 * pasándole el formato y el fichero de informe. Si el target dejara de

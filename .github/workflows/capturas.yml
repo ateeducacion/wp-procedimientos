@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   capturas:
-    name: Plugin Check y capturas
+    name: Capturas de las pantallas
     runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.PRC_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 30
     concurrency:
@@ -43,10 +43,7 @@ jobs:
         id: start
         run: npx wp-env start --update
       - run: make provision
-        id: provision
-      - run: make check-plugin
       - run: make capturas
-        if: ${{ !cancelled() && steps.provision.outcome == 'success' }}
       - name: Optimizar las imágenes
         if: ${{ !cancelled() && hashFiles('capturas/index.json') != '' }}
         run: |

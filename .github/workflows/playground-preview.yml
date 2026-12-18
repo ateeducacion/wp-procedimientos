@@ -21,19 +21,19 @@ jobs:
       contents: read
       pull-requests: write
     steps:
-      - name: Componer el blueprint de esta rama
+      - name: Componer el blueprint del commit del PR
         id: bp
         env:
           GH_TOKEN: ${{ github.token }}
-          HEAD_REF: ${{ github.event.pull_request.head.ref }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
           gh api "repos/$GITHUB_REPOSITORY/contents/blueprint.json?ref=$HEAD_SHA" \
             --header 'Accept: application/vnd.github.raw+json' \
-            | jq -cse --arg ref "$HEAD_REF" '
+            | jq -cse --arg sha "$HEAD_SHA" '
                 if length != 1 then error("Se esperaba un blueprint") else .[0] end |
-                (.steps[]? | select(.filesTree?.resource == "git:directory") | .filesTree.ref) = $ref
+                (.steps[]? | select(.filesTree?.resource == "git:directory") | .filesTree) |= (.ref = $sha | .refType = "commit") |
+                (.steps[]? | select(.path == "/wordpress/wp-content/prc-dev/snippet-app.json") | .data.url) |= sub("/main/"; "/" + $sha + "/")
               ' > "$RUNNER_TEMP/preview.json"
           echo "json=$(cat "$RUNNER_TEMP/preview.json")" >> "$GITHUB_OUTPUT"
       - name: Publicar el enlace en el PR

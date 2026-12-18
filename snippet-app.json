@@ -60,6 +60,15 @@
 		],
 		"functions": [
 			"prc_register_roles"
+		],
+		"shortcodes": [
+			"prc_home",
+			"prc_workspace",
+			"prc_editor",
+			"prc_apply",
+			"prc_mine",
+			"prc_observe",
+			"prc_help"
 		]
 	}
 }

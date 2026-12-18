@@ -232,19 +232,20 @@ Para cambiar de usuario sin cerrar sesión, **WPFront User Role Editor** (menú
 | `make provision` | Bundle + snippets + roles + vocabulario + páginas + datos de demostración |
 | `make bundle` | Regenera `snippets/prc-procedimientos-app.bundle.php` desde `src/Prc/` |
 | `make check-bundles` | Verifica el manifiesto, el bundle, el montaje y las skills |
+| `make check-kit` | Añade a `check-bundles` la comprobación de las referencias de Composer, la CI y Playground |
 | `make sync-snippets` | Sincroniza `snippets/*.php` → Code Snippets y comprueba su carga |
 | `make check-snippets` o `make snippet-check` | Comprueba que los snippets sobreviven al guardado (doble eval) |
 | `make test` | PHPUnit (admite `FILE=…` y `FILTER=…`) |
 | `make skills-sync` | Actualiza las nueve skills del kit y sincroniza las propias, las licencias y el índice |
 | `make capturas` | Recorre las pantallas y deja `capturas/informe.html` (admite `ONLY=desktop` / `ONLY=mobile`) |
-| `make check-plugin` | Pasa WordPress Plugin Check sobre el código de los snippets |
+| `make check-wp-env` o `make check-plugin` | Pasa WordPress Plugin Check sobre el código de los snippets |
 | `make test-browser` | Los tres escalones de la confirmación en un navegador real |
 | `make coverage` | Cobertura de `src/Prc` (reinicia wp-env con Xdebug) |
 | `make lint` / `make fix` | PHPCS / PHPCBF |
 | `make phpmd` | PHP Mess Detector |
 | `make check-public` | Comprueba que no se filtra nada que no pueda ir a un repositorio público |
-| `make check-provision` | Comprueba que la provisión propaga los fallos |
-| `make check` | PHPCS, PHPMD, manifiesto, bundle, skills, publicación, provisión, galería, veredicto de Plugin Check, Vitest y PHPUnit |
+| `make check-provision` | Comprueba los fallos de provisión, el orden de los dos blueprints y los shortcodes de las pantallas |
+| `make check` | PHPCS, PHPMD, referencias del kit, manifiesto, bundle, skills, publicación, provisión, galería, Vitest y PHPUnit |
 | `make release` | Etiqueta la versión del CHANGELOG y publica la release |
 | `make playground` | WordPress Playground local, sin Docker |
 
@@ -293,9 +294,19 @@ nada de `src/Prc/` depende de él y los tests no lo cargan.
 El kit sigue el orden de `src/Prc/load-order.php`. `make provision` instala el
 idioma cuando está disponible, genera el bundle, sincroniza los snippets y
 comprueba en otra ejecución que WordPress ha cargado los tipos de contenido,
-las taxonomías, la clase principal y la función de registro de roles. Después
-prepara los roles, el vocabulario, las páginas y los datos ficticios. En
+las taxonomías, la clase principal, la función de registro de roles y los siete
+shortcodes. Después prepara los roles, el vocabulario, las páginas y los datos ficticios. En
 multisitio se puede pasar `APP_URL` o el nombre anterior `PRC_URL`.
+
+Los dos blueprints leen `snippet-app.json` y separan la sincronización de la
+comprobación en dos peticiones de WordPress. La vista previa del PR descarga
+el manifiesto y los directorios del mismo commit del aplicativo.
+
+El borrador fija provisionalmente un commit de la rama principal del kit con
+`dev-main#<SHA>`. Composer avisa de esa referencia. Mientras se prueban los
+cambios, `make check-kit` exige el mismo SHA en el lock, la instalación, la
+llamada a `app-ci.yml` y el ZIP remoto. Cuando haya una versión compatible,
+se podrá volver a una restricción de versión y a la etiqueta correspondiente.
 
 Para actualizar el kit, revisa en el mismo PR la restricción de `composer.json`,
 ejecuta `composer update ateeducacion/wp-snippet-app-kit` y comprueba la revisión
@@ -303,7 +314,9 @@ fijada en `composer.lock`. Coordina la referencia a `app-ci.yml` de
 `.github/workflows/ci.yml` y el ZIP de `blueprint.json` con esa versión.
 Playground local carga el kit instalado en `vendor/`. Regenera las dos
 copias de las skills con `make skills-sync`, ejecuta `make bundle`, revisa
-el diff del bundle y ejecuta `make check` y `make check-plugin`.
+el diff del bundle y ejecuta `make check` y `make check-wp-env`. La CI ejecuta
+Plugin Check en el entorno común de WordPress entre la provisión y la cobertura.
+Las capturas usan otro entorno para que sus datos de prueba sean independientes.
 
 La CI se ejecuta también en borradores. **Resumen de CI** exige el éxito de
 los cinco trabajos que reúne, incluidos los artefactos de cobertura, las

@@ -287,9 +287,7 @@ ADR-0043).
 - **Prefijo:** `prc_` / `PRC_`; namespace `Prc`; snippets `PRC — …`.
 - **Estilo:** WPCS (`wp-coding-standards/wpcs`, `<rule ref="WordPress">`),
   tabuladores, Yoda conditions, escape de salida. `make lint` / `make fix`.
-  Cubre `src/`, `snippets/`, `scripts/`, `tests/` **y `build/`**; en `build/` se
-  apagan solo las reglas que exigen `WP_Filesystem`, porque esos guiones corren
-  desde la línea de órdenes y ahí no hay WordPress.
+  Cubre `src/`, `snippets/`, `scripts/` y `tests/`.
 - **`declare(strict_types=1)` está prohibido** (ver arriba).
 - **Aplicativo:** editar solo `src/Prc/`; no editar a mano
   `snippets/*.bundle.php` (regenerar con `make bundle`).
@@ -523,7 +521,7 @@ versionaría y falla con el motivo escrito. Las reglas genéricas están en
   `include` de `vendor/ateeducacion/wp-snippet-app-kit/make/common.mk`.
 - Para cambiar de versión del kit, coordina Composer, el workflow reutilizable
   y Playground según [el README](README.md#kit-y-comprobaciones-del-pr).
-  Revisa siempre los cambios del bundle y las dos copias de las skills.
+  Ejecuta `make check-kit` y revisa los cambios del bundle y las dos copias de las skills.
 - wp-env: **Code Snippets + WPFront User Role Editor + SQL Buddy**
   (ningún gestor de formularios). Puertos `8698` / `8699`.
 - El destino en producción **puede ser un subsitio de un multisitio**, a

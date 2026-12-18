@@ -85,13 +85,25 @@
       "step": "unzip",
       "zipFile": {
         "resource": "url",
-        "url": "https://github.com/ateeducacion/wp-snippet-app-kit/archive/refs/tags/v1.0.0.zip"
+        "url": "https://github.com/ateeducacion/wp-snippet-app-kit/archive/d31c1deb4ebed52a5e88c09f1b371421ce058470e798dbf37f274d201887682b.zip"
       },
       "extractToPath": "/wordpress/wp-content/snippet-app-kit"
     },
     {
+      "step": "writeFile",
+      "path": "/wordpress/wp-content/prc-dev/snippet-app.json",
+      "data": {
+        "resource": "url",
+        "url": "https://raw.githubusercontent.com/ateeducacion/wp-procedimientos/main/snippet-app.json"
+      }
+    },
+    {
       "step": "runPHP",
-      "code": "<?php require_once '/wordpress/wp-load.php';\n$plugin = require glob( '/wordpress/wp-content/snippet-app-kit/*/src/Dev/load.php' )[0];\n[ $lines, $failed ] = \\SnippetAppKit\\Dev\\Report::of( \\SnippetAppKit\\Dev\\Sync::run( $plugin, '/wordpress/wp-content/prc-dev/snippets', 'prc' ) );\nif ( $failed ) { throw new Exception( implode( \"\\n\", $lines ) ); }"
+      "code": "<?php require_once '/wordpress/wp-load.php';\n$plugin = require glob( '/wordpress/wp-content/snippet-app-kit/*/src/Dev/load.php' )[0];\n$manifest = json_decode( file_get_contents( '/wordpress/wp-content/prc-dev/snippet-app.json' ), true, 512, JSON_THROW_ON_ERROR );\n[ $lines, $failed ] = \\SnippetAppKit\\Dev\\Report::of( \\SnippetAppKit\\Dev\\Sync::run( $plugin, '/wordpress/wp-content/prc-dev/' . $manifest['snippets']['dir'], $manifest['snippets']['tag'] ) );\nif ( $failed ) { throw new Exception( implode( \"\\n\", $lines ) ); }"
+    },
+    {
+      "step": "runPHP",
+      "code": "<?php require_once '/wordpress/wp-load.php';\n$plugin = require glob( '/wordpress/wp-content/snippet-app-kit/*/src/Dev/load.php' )[0];\n$manifest = json_decode( file_get_contents( '/wordpress/wp-content/prc-dev/snippet-app.json' ), true, 512, JSON_THROW_ON_ERROR );\n[ $lines, $failed ] = \\SnippetAppKit\\Dev\\Check::run( $plugin, $manifest['check'], $manifest['prefix'] );\nif ( $failed ) { throw new Exception( implode( \"\\n\", $lines ) ); }"
     },
     {
       "step": "runPHP",

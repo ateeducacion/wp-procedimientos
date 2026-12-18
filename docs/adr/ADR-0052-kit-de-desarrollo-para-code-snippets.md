@@ -78,23 +78,29 @@ la galería lee únicamente el índice y las imágenes de la ejecución que tom�
 las capturas. Su código procede de la rama principal y se ejecuta en otra
 máquina alojada por GitHub (`.github/workflows/capturas-publicar.yml`).
 
-Solo el proceso de WP-CLI que ejecuta Plugin Check usa hasta 1024 MiB.
-El control exige que el proceso termine bien y que el informe sea válido
-y esté libre de errores y avisos.
+Los dos blueprints consultan el manifiesto antes de sincronizar y vuelven
+a leerlo en otra petición para comprobar la carga de WordPress. Esto
+incluye los siete shortcodes de `Shell::SHORTCODES`. El kit prepara el
+envoltorio temporal de Plugin Check y exige un informe válido sin errores ni
+avisos. Solo ese proceso de WP-CLI usa hasta 1024 MiB. El workflow común
+ejecuta `make check-wp-env` tras `make up` y antes de iniciar la cobertura.
+Las capturas tienen un entorno independiente.
 
 ## Consecuencias
 
 ### Positivas
 
-- `make check-bundles` detecta diferencias entre el código generado y el
-  versionado. `make check-provision` comprueba el orden, la opción de
-  multisitio y la propagación de los fallos.
+- `make check-kit` comprueba el bundle y las referencias de Composer, la
+  CI y Playground. `make check-provision` comprueba el orden de los pasos
+  de Make y Playground, el multisitio y la propagación de los fallos.
 - El resumen de CI exige también los artefactos de cobertura y las pruebas de
   navegador. La política de umbrales sigue en `codecov.yml`.
 
 ### Negativas
 
 - Para trabajar en local se necesita PHP 8.3 y el kit de `composer.lock`.
+- Hasta que se publique una versión compatible, se fija temporalmente un
+  commit ya integrado con `dev-main#<SHA>`. Composer avisa de este uso.
 - El validador del kit rechaza interpolaciones complejas en cadenas. En
   `CentreCatalogueSync`, `ApplicationQuery` y `Workspace` usamos la forma
   sencilla de interpolar propiedades y variables. Las cuatro consultas

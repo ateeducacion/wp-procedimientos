@@ -157,11 +157,14 @@ Páginas de WordPress con un shortcode cada una, pintadas enteras por código
 ## Requisitos
 
 - **Docker** (wp-env)
-- **Node.js 22** (ver `.nvmrc`)
-- **PHP 8.1+** y **Composer** (lint / tests en el host)
+- **Node.js 22.14 o posterior de la serie 22** (ver `.nvmrc`)
+- **PHP 8.3+** y **Composer** (lint / tests en el host)
 
 El entorno de desarrollo y pruebas usa **PHP 8.3**, fijado en `.wp-env.json` y
-en los workflows de CI; el mínimo de compatibilidad de Composer sigue en 8.1.
+en los workflows de CI. Composer instala [wp-snippet-app-kit](https://github.com/ateeducacion/wp-snippet-app-kit)
+como dependencia de desarrollo. A producción llegan únicamente los cuatro
+snippets de `snippets/`. El bundle incorpora el PHP del aplicativo y sus
+recursos de `assets/`.
 
 ## Inicio rápido
 
@@ -228,10 +231,11 @@ Para cambiar de usuario sin cerrar sesión, **WPFront User Role Editor** (menú
 | `make logs` / `make shell` | Logs del entorno / shell en el contenedor CLI |
 | `make provision` | Bundle + snippets + roles + vocabulario + páginas + datos de demostración |
 | `make bundle` | Regenera `snippets/prc-procedimientos-app.bundle.php` desde `src/Prc/` |
-| `make sync-snippets` | Sincroniza `snippets/*.php` → Code Snippets |
-| `make snippet-check` | Comprueba que los snippets sobreviven al guardado (doble eval) |
+| `make check-bundles` | Verifica el manifiesto, el bundle, el montaje y las skills |
+| `make sync-snippets` | Sincroniza `snippets/*.php` → Code Snippets y comprueba su carga |
+| `make check-snippets` o `make snippet-check` | Comprueba que los snippets sobreviven al guardado (doble eval) |
 | `make test` | PHPUnit (admite `FILE=…` y `FILTER=…`) |
-| `make skills-sync` | Copia `.agents/skills/` sobre `.claude/skills/` |
+| `make skills-sync` | Actualiza las nueve skills del kit y sincroniza las propias, las licencias y el índice |
 | `make capturas` | Recorre las pantallas y deja `capturas/informe.html` (admite `ONLY=desktop` / `ONLY=mobile`) |
 | `make check-plugin` | Pasa WordPress Plugin Check sobre el código de los snippets |
 | `make test-browser` | Los tres escalones de la confirmación en un navegador real |
@@ -240,7 +244,7 @@ Para cambiar de usuario sin cerrar sesión, **WPFront User Role Editor** (menú
 | `make phpmd` | PHP Mess Detector |
 | `make check-public` | Comprueba que no se filtra nada que no pueda ir a un repositorio público |
 | `make check-provision` | Comprueba que la provisión propaga los fallos |
-| `make check` | `lint` + `phpmd` + `check-public` + `check-provision` + `check-skills` + `test` |
+| `make check` | PHPCS, PHPMD, manifiesto, bundle, skills, publicación, provisión, galería, veredicto de Plugin Check, Vitest y PHPUnit |
 | `make release` | Etiqueta la versión del CHANGELOG y publica la release |
 | `make playground` | WordPress Playground local, sin Docker |
 
@@ -259,8 +263,8 @@ No edites a mano `snippets/*.bundle.php`: se regenera.
 | Ruta | Contenido |
 |------|-----------|
 | `src/Prc/` | Aplicativo: CPT, taxonomías, meta, acceso, pantallas y escritorio |
-| `build/pack-snippet.php` | Empaquetador `src/Prc/` → snippet único |
-| `snippets/` | Snippets sueltos (roles) y el bundle generado |
+| `snippet-app.json` | Manifiesto del kit con el orden de provisión, el bundle y los registros que deben existir |
+| `snippets/` | Roles y perfiles, Bootstrap, SweetAlert y el bundle generado |
 | `scripts/` | Provisión idempotente (`wp eval-file` y Playground) |
 | `scripts/mu-plugins/` | mu-plugin **solo de desarrollo** |
 | `tests/` | PHPUnit sobre un WordPress vivo |
@@ -283,6 +287,37 @@ No edites a mano `snippets/*.bundle.php`: se regenera.
 **El gestor de formularios no se instala en el entorno.** En producción
 convive con el aplicativo mientras las solicitudes antiguas sigan ahí, pero
 nada de `src/Prc/` depende de él y los tests no lo cargan.
+
+## Kit y comprobaciones del PR
+
+El kit sigue el orden de `src/Prc/load-order.php`. `make provision` instala el
+idioma cuando está disponible, genera el bundle, sincroniza los snippets y
+comprueba en otra ejecución que WordPress ha cargado los tipos de contenido,
+las taxonomías, la clase principal y la función de registro de roles. Después
+prepara los roles, el vocabulario, las páginas y los datos ficticios. En
+multisitio se puede pasar `APP_URL` o el nombre anterior `PRC_URL`.
+
+Para actualizar el kit, revisa en el mismo PR la restricción de `composer.json`,
+ejecuta `composer update ateeducacion/wp-snippet-app-kit` y comprueba la revisión
+fijada en `composer.lock`. Coordina la referencia a `app-ci.yml` de
+`.github/workflows/ci.yml` y el ZIP de `blueprint.json` con esa versión.
+Playground local carga el kit instalado en `vendor/`. Regenera las dos
+copias de las skills con `make skills-sync`, ejecuta `make bundle`, revisa
+el diff del bundle y ejecuta `make check` y `make check-plugin`.
+
+La CI se ejecuta también en borradores. **Resumen de CI** exige el éxito de
+los cinco trabajos que reúne, incluidos los artefactos de cobertura, las
+pruebas de navegador y las capturas. Publicar la galería y el enlace de
+Playground queda fuera del resumen. Las capturas se generan sin permisos de
+escritura. Solo el workflow de la rama principal puede publicar las imágenes en
+la rama `capturas` y actualizar la descripción. El HTML se conserva en el
+artefacto de la ejecución que tomó las imágenes.
+
+En GitHub se usan máquinas alojadas por defecto. Si `PRC_RUNNER` selecciona
+un runner propio, reserva los puertos 8698 y 8699 para este repositorio e
+instala PHP 8.3, Composer, Docker y pngquant. Los trabajos de wp-env comparten
+un grupo de concurrencia. Los PR desde forks, la galería y la limpieza se
+ejecutan en máquinas alojadas por GitHub.
 
 ## Cobertura
 

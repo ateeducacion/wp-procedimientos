@@ -1,0 +1,65 @@
+{
+	"$schema": "vendor/ateeducacion/wp-snippet-app-kit/schema/snippet-app.schema.json",
+	"name": "Aplicativo de procedimientos",
+	"slug": "procedimientos",
+	"prefix": "prc",
+	"namespace": "Prc",
+	"php": "8.3",
+	"source": "src/Prc",
+	"changelog": "CHANGELOG.md",
+	"snippets": {
+		"dir": "snippets",
+		"tag": "prc"
+	},
+	"bundles": [
+		{
+			"type": "src",
+			"output": "snippets/prc-procedimientos-app.bundle.php",
+			"header": {
+				"name": "PRC — Aplicativo de procedimientos (CPT)",
+				"description": "CPT prc_procedure (el procedimiento y su convocatoria) y prc_application (la solicitud de un centro), taxonomías prc_area / prc_course, el acotado por ámbito y por centro y las pantallas propias del aplicativo (portada pública, ficha del procedimiento, mis procedimientos, taller del procedimiento, formulario de solicitud y mi centro). Código generado desde src/Prc — no editar a mano; ejecutar make bundle.",
+				"scope": "global",
+				"priority": 15
+			},
+			"boot": "Prc\\App::boot",
+			"ignore": [
+				"bootstrap.php",
+				"load-order.php"
+			],
+			"assets": {
+				"dirs": [
+					"css",
+					"js"
+				],
+				"setter": "Prc\\PublicFront\\Assets::set_inline"
+			}
+		}
+	],
+	"wp_env": {
+		"mount": "wp-content/prc-dev",
+		"port": 8698,
+		"tests_port": 8699
+	},
+	"provision": [
+		"scripts/provision-roles.php",
+		"scripts/setup-vocabulary.php",
+		"scripts/setup-pages.php",
+		"scripts/seed-demo.php"
+	],
+	"check": {
+		"classes": [
+			"Prc\\App"
+		],
+		"post_types": [
+			"prc_procedure",
+			"prc_application"
+		],
+		"taxonomies": [
+			"prc_area",
+			"prc_course"
+		],
+		"functions": [
+			"prc_register_roles"
+		]
+	}
+}

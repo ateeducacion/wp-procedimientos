@@ -21,7 +21,8 @@ concurrency:
 
 jobs:
   cancelar:
-    runs-on: ${{ vars.PRC_RUNNER || 'ubuntu-latest' }}
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Cancelar lo que quedara en marcha de este PR
@@ -36,7 +37,7 @@ jobs:
           # del PR. La propia se excluye: cancelarse a sí misma dejaría el
           # trabajo a medias y marcaría el PR en rojo sin motivo.
           for estado in queued in_progress; do
-            gh run list --repo "$REPO" --branch "$RAMA" --status "$estado" \
+            gh run list --repo "$REPO" --event pull_request --branch "$RAMA" --status "$estado" \
               --limit 100 --json databaseId --jq '.[].databaseId' \
             | while read -r id; do
                 [ "$id" = "$YO" ] && continue

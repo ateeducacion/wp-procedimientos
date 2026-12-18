@@ -42,7 +42,7 @@ $prc_cabecera = <<<'PHP'
  * Description: Envoltorio desechable. Existe solo para que Plugin Check pueda leer el código que en producción se pega en Code Snippets. No se despliega y no se versiona.
  * Version: 0.0.0
  * Requires at least: 6.5
- * Requires PHP: 8.1
+ * Requires PHP: 8.3
  * License: GPL-3.0-or-later
  * License URI: https://www.gnu.org/licenses/gpl-3.0.html
  *

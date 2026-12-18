@@ -27,7 +27,12 @@ phpmd.baseline.xml        export-ignore
 phpunit.xml.dist          export-ignore
 renovate.json             export-ignore
 scripts/                  export-ignore
+snippet-app.json          export-ignore
 src/                      export-ignore
 tests/                    export-ignore
 vendor/                   export-ignore
 vitest.config.mjs         export-ignore
+
+# Preserve the Playwright license exactly as the kit ships it (mixed LF and CRLF).
+.agents/skills/playwright-cli/LICENSE -text whitespace=cr-at-eol
+.claude/skills/playwright-cli/LICENSE -text whitespace=cr-at-eol

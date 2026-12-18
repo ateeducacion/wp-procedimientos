@@ -9,10 +9,18 @@ updates:
     directory: "/" # Location of package manifests
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7
+      exclude:
+        - ateeducacion/wp-snippet-app-kit*
   - package-ecosystem: "composer" # See documentation for possible values
     directory: "/" # Location of package manifests
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7
+      exclude:
+        - ateeducacion/wp-snippet-app-kit*
   - package-ecosystem: "npm" # @wordpress/env y su lockfile (utillaje de desarrollo)
     directory: "/" # Location of package manifests
     schedule:

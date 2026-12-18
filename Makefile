@@ -77,6 +77,7 @@ test-plugin-check: ## Prueba el veredicto de Plugin Check sin arrancar wp-env
 
 # The temporary plugin is only for Plugin Check. See ADR-0001 and ADR-0002.
 # Exclude the readme and external asset rules. Warnings must still fail.
+# Plugin Check exhausted 256 MiB when tokenizing the full bundle in CI.
 PLUGIN_CHECK_SLUG = prc-procedimientos
 PLUGIN_CHECK_DIR = .prc-plugin-check
 
@@ -85,13 +86,15 @@ check-plugin: start-if-not-running bundle ## Pasa WordPress Plugin Check sobre e
 	@$(WP_ENV) run cli wp $(WP_URL) plugin is-active plugin-check || $(WP_ENV) run cli wp $(WP_URL) plugin activate plugin-check
 	@set -e; \
 	report=$$(mktemp); \
+	trap 'rm -f "$$report"' EXIT; \
+	mkdir $(PLUGIN_CHECK_DIR); \
 	trap 'rm -f "$$report"; rm -rf $(PLUGIN_CHECK_DIR)' EXIT; \
-	mkdir -p $(PLUGIN_CHECK_DIR)/$(PLUGIN_CHECK_SLUG); \
+	mkdir $(PLUGIN_CHECK_DIR)/$(PLUGIN_CHECK_SLUG); \
 	cp snippets/*.php $(PLUGIN_CHECK_DIR)/$(PLUGIN_CHECK_SLUG)/; \
 	php build/plugin-check-wrapper.php $(PLUGIN_CHECK_DIR)/$(PLUGIN_CHECK_SLUG)/$(PLUGIN_CHECK_SLUG).php; \
-	$(WP_ENV) run cli sh -c "rm -rf wp-content/plugins/$(PLUGIN_CHECK_SLUG) && cp -R $(APP_MOUNT)/$(PLUGIN_CHECK_DIR)/$(PLUGIN_CHECK_SLUG) wp-content/plugins/$(PLUGIN_CHECK_SLUG)"; \
+	$(WP_ENV) run cli sh -ec 'test ! -e wp-content/plugins/$(PLUGIN_CHECK_SLUG) && cp -R "$(APP_MOUNT)/$(PLUGIN_CHECK_DIR)/$(PLUGIN_CHECK_SLUG)" wp-content/plugins/'; \
 	status=0; \
-	$(WP_ENV) run cli wp $(WP_URL) plugin check $(PLUGIN_CHECK_SLUG) \
+	$(WP_ENV) run cli wp $(WP_URL) --exec='ini_set( "memory_limit", "1024M" );' plugin check $(PLUGIN_CHECK_SLUG) \
 		--exclude-checks=plugin_readme,offloading_files --format=ctrf > "$$report" || status=$$?; \
 	$(WP_ENV) run cli rm -rf wp-content/plugins/$(PLUGIN_CHECK_SLUG); \
 	php scripts/check-plugin-report.php "$$status" "$$report"

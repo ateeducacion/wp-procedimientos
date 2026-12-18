@@ -33,6 +33,12 @@ era un comando aparte en el `Makefile`.
 ofrece estas operaciones a través de un manifiesto. WordPress recibe un bundle
 y tres snippets independientes, como pide la ADR-0001.
 
+En [la CI de la revisión de partida](https://github.com/ateeducacion/wp-procedimientos/actions/runs/49621397747/job/152817390402),
+Plugin Check agotó los 256 MiB de PHP al analizar el bundle. El guion dio
+por buena la ejecución porque solo buscaba hallazgos en la salida de texto.
+En [la primera prueba del nuevo control](https://github.com/ateeducacion/wp-procedimientos/actions/runs/50235096240/job/154941895107)
+el mismo error detuvo el trabajo.
+
 ## Problema
 
 ¿Cómo compartir las herramientas y conservar el orden de arranque, las
@@ -71,6 +77,10 @@ pruebas de esos comportamientos siguen en el aplicativo. La publicación de
 la galería lee únicamente el índice y las imágenes de la ejecución que tomó
 las capturas. Su código procede de la rama principal y se ejecuta en otra
 máquina alojada por GitHub (`.github/workflows/capturas-publicar.yml`).
+
+Solo el proceso de WP-CLI que ejecuta Plugin Check usa hasta 1024 MiB.
+El control exige que el proceso termine bien y que el informe sea válido
+y esté libre de errores y avisos.
 
 ## Consecuencias
 

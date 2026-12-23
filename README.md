@@ -302,11 +302,9 @@ Los dos blueprints leen `snippet-app.json` y separan la sincronización de la
 comprobación en dos peticiones de WordPress. La vista previa del PR descarga
 el manifiesto y los directorios del mismo commit del aplicativo.
 
-El borrador fija provisionalmente un commit de la rama principal del kit con
-`dev-main#<SHA>`. Composer avisa de esa referencia. Mientras se prueban los
-cambios, `make check-kit` exige el mismo SHA en el lock, la instalación, la
-llamada a `app-ci.yml` y el ZIP remoto. Cuando haya una versión compatible,
-se podrá volver a una restricción de versión y a la etiqueta correspondiente.
+Composer pide el kit con `^1.0` y el lock fija la versión publicada.
+`make check-kit` comprueba que la instalación, la llamada a `app-ci.yml` y el
+ZIP remoto correspondan a esa versión.
 
 Para actualizar el kit, revisa en el mismo PR la restricción de `composer.json`,
 ejecuta `composer update ateeducacion/wp-snippet-app-kit` y comprueba la revisión

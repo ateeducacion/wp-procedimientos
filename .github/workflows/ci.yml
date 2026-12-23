@@ -16,7 +16,7 @@ jobs:
     concurrency:
       group: wp-env-${{ github.repository }}-${{ vars.PRC_RUNNER && vars.PRC_RUNNER != 'ubuntu-latest' && !github.event.pull_request.head.repo.fork && 'shared' || github.run_id }}
       cancel-in-progress: false
-    uses: ateeducacion/wp-snippet-app-kit/.github/workflows/app-ci.yml@d0bbc6b0cb1f532fc01c765050e65ad9932d7e0e1d57664a3ac95cd19c4dc5ed
+    uses: ateeducacion/wp-snippet-app-kit/.github/workflows/app-ci.yml@v1.1.0
     permissions:
       contents: read
     with:

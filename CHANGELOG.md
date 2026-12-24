@@ -8,6 +8,12 @@ lee de la cabecera superior y la escribe en el `@version` del bundle.
 `make release` crea el tag y la release en GitHub; el despliegue de los snippets
 en el sitio de destino se hace después, con `npm run snippets`.
 
+## [0.1.7] — 2026-12-24
+
+### Cambiado
+
+- **Taller: cada formulario, en su caja.** En «Datos» y «Avanzado», que tienen varios, cada formulario va en un recuadro con su título arriba y su botón dentro: lo que hay en el recuadro es lo que guarda ese botón. A la izquierda llevan un índice con sus secciones, que en Chrome y Edge marca la que se está viendo; en el móvil no sale. Los demás paneles, el alta y la solicitud de los centros no cambian (#129)
+
 ## [0.1.6] — 2026-12-24
 
 ### Seguridad

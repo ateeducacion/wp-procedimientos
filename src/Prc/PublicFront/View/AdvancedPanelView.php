@@ -25,6 +25,16 @@ use Prc\PublicFront\Shell;
 final class AdvancedPanelView {
 
 	/**
+	 * The sections: anchor and title, for the page and for its index (#129).
+	 */
+	private const SECTIONS = array(
+		'centres'   => array( ProcedureEditor::SECTION_CENTRES, 'Qué centros pueden solicitar' ),
+		'signature' => array( AdvancedPanel::SECTION_SIGNATURE, 'Firma electrónica' ),
+		'observe'   => array( ProcedureEditor::SECTION_OBSERVE, 'Acceso de consulta' ),
+		'code'      => array( ProcedureEditor::SECTION_CODE, 'Código adicional' ),
+	);
+
+	/**
 	 * Paint the sections this person sees, in the order of the model.
 	 *
 	 * @param array<string, mixed> $m Model.
@@ -38,10 +48,13 @@ final class AdvancedPanelView {
 			'code'      => array( self::class, 'code_section' ),
 		);
 		$out       = '';
+		$indice    = array();
 		foreach ( (array) $m['advanced'] as $seccion ) {
-			$out .= call_user_func( $secciones[ $seccion ], $m );
+			list( $ancla, $rotulo ) = self::SECTIONS[ $seccion ];
+			$indice[ $ancla ]       = $rotulo;
+			$out                   .= call_user_func( $secciones[ $seccion ], $m );
 		}
-		return $out;
+		return PanelParts::indexed( $indice, $out );
 	}
 
 	/**
@@ -56,8 +69,8 @@ final class AdvancedPanelView {
 		$op = ProcedureEditor::OP_CENTRES;
 		ob_start();
 		?>
-		<section class="prc-seccion-campos" id="<?php echo esc_attr( ProcedureEditor::SECTION_CENTRES ); ?>" aria-labelledby="prc-avanzado-centros-titulo">
-			<h2 class="prc-seccion__titulo" id="prc-avanzado-centros-titulo">Qué centros pueden solicitar</h2>
+		<section class="prc-seccion-campos prc-isla" id="<?php echo esc_attr( ProcedureEditor::SECTION_CENTRES ); ?>" aria-labelledby="prc-avanzado-centros-titulo">
+			<h2 class="prc-seccion__titulo" id="prc-avanzado-centros-titulo"><?php echo esc_html( self::SECTIONS['centres'][1] ); ?></h2>
 			<?php echo ProcedureEditorView::centre_warning( $m, 'catalogue' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- construido escapado. ?>
 			<form class="prc-form prc-form--taller" method="post" action="<?php echo esc_url( '#' . Shell::NOTICE_ANCHOR ); ?>" data-prc-dirty-guard>
 				<?php wp_nonce_field( ProcedureEditor::nonce_action( $op ), ProcedureEditor::nonce_name( $op ), false ); ?>
@@ -86,8 +99,8 @@ final class AdvancedPanelView {
 		$op = AdvancedPanel::OP_SIGNATURE;
 		ob_start();
 		?>
-		<section class="prc-seccion-campos" id="<?php echo esc_attr( AdvancedPanel::SECTION_SIGNATURE ); ?>" aria-labelledby="prc-avanzado-firma-titulo">
-			<h2 class="prc-seccion__titulo" id="prc-avanzado-firma-titulo">Firma electrónica</h2>
+		<section class="prc-seccion-campos prc-isla" id="<?php echo esc_attr( AdvancedPanel::SECTION_SIGNATURE ); ?>" aria-labelledby="prc-avanzado-firma-titulo">
+			<h2 class="prc-seccion__titulo" id="prc-avanzado-firma-titulo"><?php echo esc_html( self::SECTIONS['signature'][1] ); ?></h2>
 			<form class="prc-form prc-form--taller" method="post" action="<?php echo esc_url( '#' . Shell::NOTICE_ANCHOR ); ?>" data-prc-dirty-guard>
 				<?php wp_nonce_field( ProcedureEditor::nonce_action( $op ), ProcedureEditor::nonce_name( $op ), false ); ?>
 				<input type="hidden" name="<?php echo esc_attr( ProcedureEditor::FIELD_DO ); ?>" value="<?php echo esc_attr( $op ); ?>" />
@@ -118,8 +131,8 @@ final class AdvancedPanelView {
 	 * @return string
 	 */
 	private static function observe_section( array $m ): string {
-		return '<section class="prc-seccion-campos" id="' . esc_attr( ProcedureEditor::SECTION_OBSERVE ) . '" aria-labelledby="prc-avanzado-consulta-titulo">'
-			. '<h2 class="prc-seccion__titulo" id="prc-avanzado-consulta-titulo">Acceso de consulta</h2>'
+		return '<section class="prc-seccion-campos prc-isla" id="' . esc_attr( ProcedureEditor::SECTION_OBSERVE ) . '" aria-labelledby="prc-avanzado-consulta-titulo">'
+			. '<h2 class="prc-seccion__titulo" id="prc-avanzado-consulta-titulo">' . esc_html( self::SECTIONS['observe'][1] ) . '</h2>'
 			. ObserveView::settings( $m )
 			. '</section>';
 	}
@@ -211,8 +224,8 @@ final class AdvancedPanelView {
 		$op = ProcedureEditor::OP_CUSTOM_CODE;
 		ob_start();
 		?>
-		<section class="prc-seccion-campos" id="<?php echo esc_attr( ProcedureEditor::SECTION_CODE ); ?>" aria-labelledby="prc-avanzado-codigo-titulo">
-			<h2 class="prc-seccion__titulo" id="prc-avanzado-codigo-titulo">Código adicional</h2>
+		<section class="prc-seccion-campos prc-isla" id="<?php echo esc_attr( ProcedureEditor::SECTION_CODE ); ?>" aria-labelledby="prc-avanzado-codigo-titulo">
+			<h2 class="prc-seccion__titulo" id="prc-avanzado-codigo-titulo"><?php echo esc_html( self::SECTIONS['code'][1] ); ?></h2>
 			<p class="prc-intro">El CSS se aplica solo a la ficha pública de este procedimiento.</p>
 			<?php if ( true === ( $m['observe_status']['observable'] ?? false ) ) : ?>
 				<div class="prc-aviso prc-aviso-info">

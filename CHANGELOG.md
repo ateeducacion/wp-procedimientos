@@ -8,6 +8,12 @@ lee de la cabecera superior y la escribe en el `@version` del bundle.
 `make release` crea el tag y la release en GitHub; el despliegue de los snippets
 en el sitio de destino se hace después, con `npm run snippets`.
 
+## [0.1.6] — 2026-12-24
+
+### Seguridad
+
+- **El mapa del sitio de usuarios ya no enseña a quien solo publica procedimientos.** Quien firma entradas del sitio sigue saliendo
+
 ## [0.1.4] — 2026-12-24
 
 ### Seguridad

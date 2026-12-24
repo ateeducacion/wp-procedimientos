@@ -82,3 +82,16 @@ de bloques usa esas rutas.
   es otra decisión.
 - `/wp/v2/search` sigue dando el título de los procedimientos ya publicados, que
   están en la web.
+
+## Adenda — 2026-12-24: el mapa del sitio de usuarios
+
+Asistencia de IA: Claude Code, `claude-opus-5-6`.
+
+El mapa del sitio de usuarios (`wp-sitemap-users-1.xml`), que arriba queda
+anotado como pendiente, usa ya el mismo filtro que la lista de cuentas: publicar
+un procedimiento no pone a nadie en él, y quien firma entradas del sitio sigue
+saliendo. WordPress hace en los dos sitios la misma consulta
+(`WP_Sitemaps_Users::get_users_query_args()`).
+
+Las páginas de autoría (`?author=N`) no se tocan: hay que saber el número de la
+cuenta y no dan una lista.

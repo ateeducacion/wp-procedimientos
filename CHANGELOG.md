@@ -8,6 +8,12 @@ lee de la cabecera superior y la escribe en el `@version` del bundle.
 `make release` crea el tag y la release en GitHub; el despliegue de los snippets
 en el sitio de destino se hace después, con `npm run snippets`.
 
+## [0.1.8] — 2026-12-24
+
+### Cambiado
+
+- **El snippet del aplicativo se genera ahora con el kit común.** Las pantallas, los permisos y los datos guardados siguen igual (#150)
+
 ## [0.1.7] — 2026-12-24
 
 ### Cambiado

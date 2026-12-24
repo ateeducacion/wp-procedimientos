@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "d7242b98495e9589285223429ced7a2a",
+    "content-hash": "dd9bc8fcca9395935154d36b59ffefdc",
     "packages": [],
     "packages-dev": [
         {
@@ -54,6 +54,83 @@
                 "source": "https://github.com/antecedent/patchwork/tree/2.2.3"
             },
             "time": "2025-09-17T09:00:56+00:00"
+        },
+        {
+            "name": "ateeducacion/wp-snippet-app-kit",
+            "version": "v1.1.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/ateeducacion/wp-snippet-app-kit.git",
+                "reference": "bb8f6ff47edd2ccd9f7a2cb0a45e55931767e7279b65293b9cdf1a11b49990b8"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/ateeducacion/wp-snippet-app-kit/zipball/bb8f6ff47edd2ccd9f7a2cb0a45e55931767e7279b65293b9cdf1a11b49990b8",
+                "reference": "bb8f6ff47edd2ccd9f7a2cb0a45e55931767e7279b65293b9cdf1a11b49990b8",
+                "shasum": ""
+            },
+            "require": {
+                "ext-json": "*",
+                "ext-tokenizer": "*",
+                "php": ">=8.3"
+            },
+            "require-dev": {
+                "ext-posix": "*",
+                "infection/infection": "^0.35",
+                "justinrainbow/json-schema": "^6.16",
+                "nikic/php-parser": "^5.10",
+                "phpcompatibility/phpcompatibility-wp": "^2.1",
+                "phpmd/phpmd": "^3.0",
+                "phpstan/phpstan": "^2.4",
+                "phpunit/phpcov": "^11.0.4",
+                "phpunit/phpunit": "^12.5",
+                "wp-coding-standards/wpcs": "^3.4"
+            },
+            "bin": [
+                "bin/snippet-app"
+            ],
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "SnippetAppKit\\": "src/"
+                }
+            },
+            "autoload-dev": {
+                "psr-4": {
+                    "SnippetAppKit\\Tests\\": "tests/"
+                }
+            },
+            "scripts": {
+                "lint": [
+                    "@lint:phpcs",
+                    "@lint:phpmd",
+                    "@lint:phpstan"
+                ],
+                "lint:phpcs": [
+                    "phpcs"
+                ],
+                "lint:phpmd": [
+                    "@php -d error_reporting='E_ALL & ~E_DEPRECATED & ~E_NOTICE' vendor/bin/phpmd analyze src scripts tests --format text --ruleset phpmd.xml.dist --no-progress --threads 1"
+                ],
+                "lint:phpstan": [
+                    "phpstan analyse --no-progress"
+                ],
+                "test": [
+                    "phpunit"
+                ],
+                "check-public": [
+                    "@php scripts/check-public.php"
+                ]
+            },
+            "license": [
+                "GPL-3.0-or-later"
+            ],
+            "description": "Shared development base for WordPress apps deployed only through Code Snippets: packer, snippet sync, CLI and quality presets.",
+            "support": {
+                "source": "https://github.com/ateeducacion/wp-snippet-app-kit/tree/v1.1.0",
+                "issues": "https://github.com/ateeducacion/wp-snippet-app-kit/issues"
+            },
+            "time": "2026-12-23T08:58:44+00:00"
         },
         {
             "name": "brain/monkey",
@@ -4678,11 +4755,11 @@
     "prefer-stable": false,
     "prefer-lowest": false,
     "platform": {
-        "php": ">=8.1"
+        "php": ">=8.3"
     },
     "platform-dev": {},
     "platform-overrides": {
-        "php": "8.1.0"
+        "php": "8.3.0"
     },
-    "plugin-api-version": "2.9.0"
+    "plugin-api-version": "2.11.0"
 }

@@ -68,10 +68,10 @@ dependencia de él.
 | `src/Prc/` | Aplicativo (fuente; `make bundle`) |
 | `src/Prc/load-order.php` | Orden de carga: lista única, la usan bootstrap y el bundler |
 | `src/Prc/bootstrap.php` | Define `PRC_SRC_DIR`, recorre la lista y llama `App::boot()` |
-| `build/pack-snippet.php` | Empaquetador `src/Prc/` → bundle |
+| `snippet-app.json` | Manifiesto del kit con bundle, carga de WordPress, orden de provisión y montaje |
 | `snippets/` | Snippets sueltos + bundle generado; sync a Code Snippets |
 | `scripts/` | Aprovisionamiento (`wp eval-file` / Playground) |
-| `scripts/lib/snippet-sync.php` | Librería de sincronización con Code Snippets |
+| `vendor/bin/snippet-app` | CLI del kit de desarrollo para empaquetar y sincronizar con Code Snippets |
 | `scripts/mu-plugins/` | mu-plugin solo de desarrollo |
 | `tests/` | PHPUnit sobre un WordPress vivo (`tests/unit/`), Vitest sobre los guiones (`tests/js/`) y la confirmación en un navegador (`tests/browser/`) |
 | `docs/adr/`, `docs/sdd/` | ADR y SDD |
@@ -194,7 +194,7 @@ Ni una capa más. Si crees que hace falta otra, escribe la ADR primero.
 | Primera vez | `make install && make up` |
 | Cambio en `src/Prc/` | `make bundle && make sync-snippets` (+ `make lint` / `make test`) |
 | Cambio en un snippet suelto | `make sync-snippets` |
-| Tras `make bundle`, con wp-env arrancado | `make snippet-check` (los snippets sobreviven al guardado de Code Snippets) |
+| Comprobar el último contenido sincronizado, con wp-env arrancado | `make check-snippets` (los snippets sobreviven al guardado de Code Snippets) |
 | Un test concreto | `make test FILE=tests/unit/test-procedure-access.php` o `make test FILTER=nombre_del_metodo` |
 | Cambio en `assets/js/` | `make test-js` (Vitest y jsdom, sin wp-env; cobertura en `artifacts/coverage-js/`) |
 | Cambio en una confirmación o en `assets/js/prc-app.js` | `make test-browser` (los tres escalones: SweetAlert2, `confirm()` y sin JavaScript) |
@@ -205,7 +205,7 @@ Ni una capa más. Si crees que hace falta otra, escribe la ADR primero.
 | Probar sin Docker | `make playground` |
 | Antes de commit/PR | `make check` |
 | Comprobar el código como lo revisaría WordPress.org | `make check-plugin` (errores **y avisos**) |
-| Ver cómo queda todo después de un cambio | `make capturas` — y en cada PR sale solo, comentado |
+| Ver cómo queda todo después de un cambio | `make capturas` — la CI guarda el informe en el artefacto del PR |
 | Publicar una versión | `make release` (tras cerrar el bloque del CHANGELOG) |
 | Llevar un snippet al sitio de destino | `npm run snippets -- …`, siguiendo la skill `wp-code-snippets`: `list` → `diff` → `pull` → `push --dry-run` → `push --yes` solo con aprobación expresa |
 
@@ -288,9 +288,7 @@ ADR-0043).
 - **Prefijo:** `prc_` / `PRC_`; namespace `Prc`; snippets `PRC — …`.
 - **Estilo:** WPCS (`wp-coding-standards/wpcs`, `<rule ref="WordPress">`),
   tabuladores, Yoda conditions, escape de salida. `make lint` / `make fix`.
-  Cubre `src/`, `snippets/`, `scripts/`, `tests/` **y `build/`**; en `build/` se
-  apagan solo las reglas que exigen `WP_Filesystem`, porque esos guiones corren
-  desde la línea de órdenes y ahí no hay WordPress.
+  Cubre `src/`, `snippets/`, `scripts/` y `tests/`.
 - **`declare(strict_types=1)` está prohibido** (ver arriba).
 - **Aplicativo:** editar solo `src/Prc/`; no editar a mano
   `snippets/*.bundle.php` (regenerar con `make bundle`).
@@ -510,7 +508,7 @@ versionaría y falla con el motivo escrito. Las reglas genéricas están en
 
 1. `make lint` sin errores.
 2. `make test` sin fallos, y `make check-plugin` sin errores de Plugin Check.
-3. `make bundle` genera un bundle que pasa `php -l`, y `make snippet-check`
+3. `make bundle` genera un bundle que pasa `php -l`, y `make check-snippets`
    pasa con el entorno arrancado.
 4. `make up` / provisión OK (<http://localhost:8698>, `admin` / `password`).
 5. Docs actualizadas si aplica; ADR/SDD con `ai_assistance` si hubo decisión.
@@ -519,7 +517,12 @@ versionaría y falla con el motivo escrito. Las reglas genéricas están en
 
 ## Referencia de herramientas
 
-- `make help` y el `Makefile` son la referencia de targets.
+- `make help` lista los objetivos del aplicativo y los del kit instalado
+  con Composer (PHP 8.3 como mínimo). La referencia es el `Makefile` y su
+  `include` de `vendor/ateeducacion/wp-snippet-app-kit/make/common.mk`.
+- Para cambiar de versión del kit, coordina Composer, el workflow reutilizable
+  y Playground según [el README](README.md#kit-y-comprobaciones-del-pr).
+  Ejecuta `make check-kit` y revisa los cambios del bundle y las dos copias de las skills.
 - wp-env: **Code Snippets + WPFront User Role Editor + SQL Buddy**
   (ningún gestor de formularios). Puertos `8698` / `8699`.
 - El destino en producción **puede ser un subsitio de un multisitio**, a
@@ -537,14 +540,11 @@ Viven en:
   comparten esa ruta
 - `.claude/skills/` — Claude Code
 
-Las copias canónicas viven en `.agents/skills/`, y `.claude/skills/` lleva una
-**copia** de cada una. Copia y no enlace porque **en Windows los enlaces
-simbólicos no funcionan** sin habilitarlos a mano, y `gh skill` tampoco enlaza.
-Las dos carpetas se igualan con `make skills-sync`, y `make check` falla si
-difieren.
-
-**Las que hay hoy** —todas de terceros y verbatim salvo una, con su índice y
-su origen en [`.agents/skills/README.md`](.agents/skills/README.md)—:
+El kit proporciona nueve skills de terceros con sus licencias. Aquí se
+mantienen `wp-project-triage`, el índice y las propias en `.agents/skills/`.
+Ejecuta `make skills-sync` al actualizarlas y `make check-skills` para verificar
+las dos copias. Se usan copias para que funcionen también en Windows.
+Consulta [el índice de procedencia](.agents/skills/README.md).
 
 | Para | Skills |
 |---|---|
@@ -552,23 +552,11 @@ su origen en [`.agents/skills/README.md`](.agents/skills/README.md)—:
 | WordPress | `wp-plugin-development`, `wp-performance`, `wp-wpcli-and-ops`, `wp-project-triage`, `wp-playground`, `blueprint` |
 | Pruebas | `playwright-cli` |
 | Despliegue | `wp-code-snippets` |
-| Propias | `changelog` — el bloque de versión y `make release`; `profiler` — rendimiento con SPX |
+| Propias | `changelog`, `profiler` y `manage-procedures` |
 
-Skills propias: créalas en `.agents/skills/<nombre>/` y ejecuta
-`make skills-sync`. Las de terceros, instálalas solo para Copilot y sincroniza
-igual:
-
-```bash
-gh skill add WordPress/agent-skills wp-performance --agent github-copilot
-gh skill update --all
-make skills-sync
-```
-
-`gh skill` mete la procedencia en el frontmatter del `SKILL.md`. No instales
-`--agent claude-code` ni `--agent grok` en este repo: escribirían en
-`.claude/skills/` por su cuenta y la canónica dejaría de ser la de `.agents/`.
-Las de terceros van **verbatim**: no las reformatees, divergir de upstream
-complica `gh skill update`.
+Mantén las de terceros con su procedencia y licencia. Las que vienen del kit
+se actualizan con él. No las reformatees ni ejecutes `gh skill update --all`
+en este repositorio.
 
 ### Compatibilidad de skills
 

@@ -9,17 +9,19 @@ creación—, y parte del equipo trabaja ahí. `gh skill` tampoco enlaza: copia.
 el árbol es el mismo en macOS, Linux y Windows, y quien clone el repositorio ve
 las skills sin configurar nada.
 
-El precio es que cada skill está dos veces y las dos hay que mantenerlas a la
-vez. De eso se encarga `make skills-sync`, que copia `.agents/skills/` sobre
-`.claude/skills/` y falla si alguna difiere —lo comprueba `make check`, así que
-una copia desincronizada no llega a `main`—.
+## Quién mantiene cada copia
 
-La regla al elegirlas: **una skill copiada y no usada envejece en silencio y
-acaba dando instrucciones falsas**, así que aquí solo están las que este
-repositorio va a abrir de verdad. Y todas son **de terceros y verbatim**: las
-hechas a medida de otro aplicativo no valen —traen su dominio dentro— y
-publicarlas sería publicar el suyo
-([ADR-0009](../../docs/adr/ADR-0009-el-repositorio-se-publica-sin-nada-de-nadie.md)).
+El kit fija nueve skills de terceros con sus licencias y referencias de origen.
+Al actualizarlo, ejecuta `make skills-sync` y revisa las dos copias. `make
+check-skills` falla si una difiere de la canónica. El proceso de actualización
+del kit sustituye al workflow semanal de este repositorio.
+
+`wp-project-triage` se mantiene aquí. Conserva su procedencia en `SKILL.md` y
+la licencia GPL-2.0-or-later de WordPress. Al actualizarla desde
+[WordPress/agent-skills](https://github.com/WordPress/agent-skills), revisa
+el cambio en `.agents/skills/wp-project-triage/` y la licencia antes de
+sincronizar. Este índice y las tres skills propias también se editan en
+`.agents/skills/` y se copian con `make skills-sync`.
 
 ## Añadir una skill propia
 
@@ -28,26 +30,6 @@ mkdir -p .agents/skills/<nombre>
 $EDITOR .agents/skills/<nombre>/SKILL.md
 make skills-sync
 ```
-
-## Añadir una de terceros
-
-Se instalan **solo** para Copilot y se copian después. Así `gh skill update`
-sigue funcionando y la procedencia queda en el frontmatter del `SKILL.md`
-(`metadata.github-repo`, `github-path`, `github-tree-sha`).
-
-```bash
-gh skill add WordPress/agent-skills wp-plugin-development --agent github-copilot
-gh skill update --all
-make skills-sync
-```
-
-No instales `--agent claude-code` ni `--agent grok`: escribiría en
-`.claude/skills/` por su cuenta y la canónica dejaría de ser la de
-`.agents/skills/`.
-
-Las de terceros van **verbatim**. No las reformatees: divergir de upstream
-complica `gh skill update`. El workflow `.github/workflows/update-agent-skills.yml`
-las actualiza y abre un PR cada lunes.
 
 ## Las que hay
 
@@ -58,7 +40,7 @@ las actualiza y abre un PR cada lunes.
 | `wp-plugin-security` | Entrada, salida, nonces, capacidades, formularios, ficheros | [`fernandotellado/ai-skills`](https://github.com/fernandotellado/ai-skills) |
 | `github-actions-hardening` | Tocar `.github/workflows/*.yml`: permisos del `GITHUB_TOKEN`, acciones sin fijar, inyección por `pull_request_target` | [`github/awesome-copilot`](https://github.com/github/awesome-copilot) |
 
-Las tres se leen juntas con la política de permisos de la casa: toda decisión de
+Estas dos se leen juntas con la política de permisos de la casa: toda decisión de
 «puede o no puede» pasa por `Access/ProcedureAccess`, y esconder algo con
 `pre_get_posts` **no es protegerlo** —lo que protege es `map_meta_cap`—.
 

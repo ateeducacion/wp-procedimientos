@@ -138,3 +138,4 @@ envía a la papelera desde el aplicativo—, la
 | [ADR-0051](ADR-0051-lo-contestado-no-se-descoloca.md) | Lo contestado no se descoloca al editar los campos | Propuesta | 2026-11-24 |
 | [ADR-0052](ADR-0052-la-rest-pide-una-cuenta-que-gestione-procedimientos.md) | Lo público lo enseña la web, y la REST pide una cuenta que gestione procedimientos | Propuesta | 2026-12-24 |
 | [ADR-0053](ADR-0053-las-rutas-de-wordpress-no-cuentan-quien-firma-un-procedimiento.md) | Las rutas de WordPress no cuentan quién firma un procedimiento ni cómo se clasifica | Propuesta | 2026-12-24 |
+| [ADR-0054](ADR-0054-kit-de-desarrollo-para-code-snippets.md) | El kit de desarrollo prepara los snippets y comprueba su carga | Propuesta | 2026-12-18 |

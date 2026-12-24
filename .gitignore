@@ -45,7 +45,5 @@ security-scans/
 # Capturas: se generan con `make capturas` y se publican en el PR, no aquí.
 /capturas/
 
-.prc-plugin-check/
-
 # Reglas privadas de check-public (en CI: secret PRC_PUBLIC_RULES).
 .check-public-rules

@@ -1,14 +1,7 @@
 #!/usr/bin/env node
 /*
- * Comprueba la propagación de errores de `make provision` sin tocar WordPress.
- *
- * `provision` encadena siete pasos y cada uno puede fallar. Lo que se comprueba
- * aquí es que **un fallo para la cadena** en vez de seguir a medias, y que el
- * único paso opcional —el idioma— avisa y continúa. Se hace con un ejecutable
- * de mentira en lugar de `wp-env`, así que no hace falta Docker ni un sitio.
- *
- * Node y sin dependencias: el stack de este repositorio es PHP y JavaScript, y
- * un tercer lenguaje es un requisito más que instalar en cada máquina y en CI.
+ * Verify the actual make recipes against test doubles for wp-env and the kit.
+ * Only the language installation may fail without stopping the remaining steps.
  */
 
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -88,10 +81,12 @@ function expect( ok, message, detail = '' ) {
  * número de pasos, esta lista tiene que cambiar con él: es justo lo que hace
  * que la comprobación sirva de algo.
  */
+const SUBSITE = 'http://localhost:8698/subsitio';
 const STEPS = [
 	'language core',
 	'bundle',
 	'sync-snippets',
+	'check-snippets',
 	'provision-roles.php',
 	'setup-vocabulary.php',
 	'setup-pages.php',
@@ -176,8 +171,7 @@ try {
 	const stub = join( workdir, 'command' );
 	const trace = join( workdir, 'trace' );
 
-	// El doble de `wp-env` y de `make`: apunta lo que le piden y falla solo
-	// cuando se le dice qué paso tiene que romper.
+	// Record each invocation and make exactly one stage fail.
 	writeFileSync(
 		stub,
 		'#!/bin/sh\n' +
@@ -191,7 +185,7 @@ try {
 	for ( const failing of [ '', ...STEPS ] ) {
 		writeFileSync( trace, '' );
 
-		const run = spawnSync( 'make', [ 'provision', `WP_ENV=${ stub }`, `MAKE=${ stub }` ], {
+		const run = spawnSync( 'make', [ 'provision', `WP_ENV=${ stub }`, `SNIPPET_APP=${ stub }`, `PRC_URL=${ SUBSITE }` ], {
 			cwd: ROOT,
 			encoding: 'utf8',
 			env: { ...process.env, PRC_FAIL_STEP: failing, PRC_PROVISION_TRACE: trace },
@@ -220,12 +214,57 @@ try {
 			calls.join( '\n' )
 		);
 
+		expect(
+			calls.every( ( call ) => 'bundle' === call || call.includes( '--url=' + SUBSITE + ' ' ) ),
+			'algún paso ha perdido la dirección del subsitio',
+			calls.join( '\n' )
+		);
+		expect(
+			calls.filter( ( call ) => call.endsWith( '-snippets' ) )
+				.every( ( call ) => call.includes( '--env-cwd=wp-content/prc-dev wp ' ) ),
+			'la comprobación y la sincronización necesitan la raíz del aplicativo',
+			calls.join( '\n' )
+		);
+
 		if ( 'language core' === failing ) {
 			expect( output.includes( 'AVISO:' ), 'el idioma falla en silencio: tenía que avisar', output );
 		}
 	}
 
-	console.log( 'Provisión: éxito y fallos de los siete pasos comprobados; solo el idioma es opcional.' );
+	console.log( 'Provisión: éxito y fallos de los ocho pasos comprobados; solo el idioma es opcional.' );
+
+	// Use the screen registry as the independent source of shortcode names.
+	const manifest = JSON.parse( readFileSync( join( ROOT, 'snippet-app.json' ), 'utf8' ) );
+	const shortcodes = JSON.parse( execFileSync(
+		'php',
+		[ '-r', String.raw`require 'src/Prc/PublicFront/Shell.php'; echo json_encode( array_values( Prc\PublicFront\Shell::SHORTCODES ) );` ],
+		{ cwd: ROOT, encoding: 'utf8' }
+	) );
+	expect(
+		JSON.stringify( manifest.check.shortcodes?.sort() ) === JSON.stringify( shortcodes.sort() ),
+		'los shortcodes del manifiesto no coinciden con los de las pantallas'
+	);
+
+	// Saving and checking snippets require separate WordPress requests.
+	for ( const file of [ 'blueprint.json', 'blueprint-local.json' ] ) {
+		const { steps } = JSON.parse( readFileSync( join( ROOT, file ), 'utf8' ) );
+		const requests = steps.filter( ( step ) => 'runPHP' === step.step );
+		const expected = [ 'Sync::run(', 'Check::run(', ...manifest.provision ];
+		expect(
+			requests.length === expected.length &&
+				expected.every( ( step, index ) => requests[ index ].code.includes( step ) ) &&
+				requests.slice( 0, 2 ).every( ( step ) => step.code.includes( '/snippet-app.json' ) ),
+			`${ file } debe sincronizar, comprobar y provisionar en ese orden con el manifiesto real`
+		);
+		if ( 'blueprint.json' === file ) {
+			const path = `/wordpress/${ manifest.wp_env.mount }/snippet-app.json`;
+			expect(
+				steps.slice( 0, steps.indexOf( requests[ 0 ] ) ).some( ( step ) => 'writeFile' === step.step && step.path === path ),
+				'el blueprint remoto necesita el manifiesto antes de sincronizar'
+			);
+		}
+	}
+	console.log( 'Los dos blueprints respetan el orden de provisión y los shortcodes de las pantallas.' );
 
 	/*
 	 * El workflow de PHPMD no ejecuta phpmd a mano: llama a `make phpmd`

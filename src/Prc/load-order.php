@@ -3,7 +3,7 @@
  * Ordered load list for the modular PRC procedures application.
  *
  * Single source of truth: `bootstrap.php` requires these files for tests and
- * the dev environment, and `build/pack-snippet.php` inlines them in this same
+ * the dev environment, and `make bundle` inlines them in this same
  * order into the Code Snippets bundle. A new file under `src/Prc/` must be
  * added here or the bundler fails.
  *

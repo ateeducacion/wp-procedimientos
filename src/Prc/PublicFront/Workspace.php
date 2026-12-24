@@ -601,7 +601,7 @@ final class Workspace {
 		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery -- los huecos son %d y se preparan; un GROUP BY no lo da la API de posts.
 		$filas = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT post_parent, COUNT(*) AS n FROM {$wpdb->posts} WHERE post_type = %s AND post_status = 'publish' AND post_parent IN ({$huecos}) GROUP BY post_parent",
+				"SELECT post_parent, COUNT(*) AS n FROM $wpdb->posts WHERE post_type = %s AND post_status = 'publish' AND post_parent IN ($huecos) GROUP BY post_parent",
 				array_merge( array( ApplicationPostType::POST_TYPE ), $ids )
 			)
 		);

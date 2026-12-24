@@ -1,12 +1,12 @@
 <?php
 /**
  * Snippet Name: PRC — Aplicativo de procedimientos (CPT)
- * Description: CPT prc_procedure (el procedimiento y su convocatoria) y prc_application (la solicitud de un centro), taxonomías prc_area / prc_course, el acotado por ámbito y por centro y las pantallas propias del aplicativo (portada pública, ficha del procedimiento, mis procedimientos, taller del procedimiento, formulario de solicitud y mi centro). Código generado desde src/Prc — no editar a mano; ejecutar php build/pack-snippet.php.
+ * Description: CPT prc_procedure (el procedimiento y su convocatoria) y prc_application (la solicitud de un centro), taxonomías prc_area / prc_course, el acotado por ámbito y por centro y las pantallas propias del aplicativo (portada pública, ficha del procedimiento, mis procedimientos, taller del procedimiento, formulario de solicitud y mi centro). Código generado desde src/Prc — no editar a mano; ejecutar make bundle.
  * Scope: global
  * Priority: 15
  *
  * @package Prc
- * @version 0.1.7
+ * @version 0.1.8
  */
 
 // phpcs:disable
@@ -469,7 +469,6 @@ final class ProcedureMetaKeys {
 		return isset( $allowed[ $value ] ) ? $value : $fallback;
 	}
 }
-
 }
 
 
@@ -667,7 +666,6 @@ final class ApplicationMetaKeys {
 		return array( self::REVIEW_AMEND, self::REVIEW_EXCLUDED );
 	}
 }
-
 }
 
 
@@ -790,7 +788,6 @@ final class DateRange {
 		return mb_strtolower( (string) $wp_locale->get_month( $month ), 'UTF-8' );
 	}
 }
-
 }
 
 
@@ -1013,7 +1010,6 @@ final class ProcedureState {
 		return is_scalar( $value ) ? trim( (string) $value ) : '';
 	}
 }
-
 }
 
 
@@ -1257,7 +1253,6 @@ final class QuestionPoints {
 		return array_combine( $choices, $points );
 	}
 }
-
 }
 
 
@@ -1526,7 +1521,6 @@ final class QuestionGrid {
 		return $out;
 	}
 }
-
 }
 
 
@@ -2025,7 +2019,6 @@ final class ProcedureQuestions {
 		return is_scalar( $value ) ? trim( (string) $value ) : '';
 	}
 }
-
 }
 
 
@@ -2279,7 +2272,6 @@ final class QuestionChanges {
 		return '';
 	}
 }
-
 }
 
 
@@ -2784,7 +2776,6 @@ final class ProcedureInput {
 		return is_scalar( $value ) ? trim( (string) $value ) : '';
 	}
 }
-
 }
 
 
@@ -3036,7 +3027,6 @@ final class ApplicationInput {
 		return strtoupper( (string) preg_replace( '/[ -]/', '', trim( $value ) ) );
 	}
 }
-
 }
 
 
@@ -3605,7 +3595,6 @@ final class PeopleSpec {
 		return is_scalar( $value ) ? trim( (string) $value ) : '';
 	}
 }
-
 }
 
 
@@ -3895,7 +3884,6 @@ final class ProcedureCopy {
 		);
 	}
 }
-
 }
 
 
@@ -4258,7 +4246,6 @@ final class ApplicationPeople {
 		return array();
 	}
 }
-
 }
 
 
@@ -4529,7 +4516,6 @@ final class ApplicationFilter {
 		return function_exists( 'mb_substr' ) ? mb_substr( $valor, 0, $max, 'UTF-8' ) : substr( $valor, 0, $max );
 	}
 }
-
 }
 
 
@@ -4678,7 +4664,6 @@ final class ApplicationCompleteness {
 		return true === PeopleSpec::sanitize( $spec )['enabled'] || array() !== self::overdue( $questions, $today );
 	}
 }
-
 }
 
 
@@ -4901,7 +4886,6 @@ final class SignedReceipt {
 		return 8 === ( $cmf & 0x0f ) && ( $cmf >> 4 ) <= 7 && 0 === ( ( $cmf << 8 ) | $flg ) % 31;
 	}
 }
-
 }
 
 
@@ -5294,7 +5278,6 @@ final class CentreEligibility {
 		return array() === $allowed ? $ultimo : implode( ', ', $allowed ) . ' o ' . $ultimo;
 	}
 }
-
 }
 
 
@@ -5475,7 +5458,6 @@ final class CentreCatalogue {
 		return count( self::all_active() );
 	}
 }
-
 }
 
 
@@ -5679,7 +5661,7 @@ final class CentreCatalogueSync {
 
 				$deleted = $wpdb->query(
 					$wpdb->prepare(
-						"DELETE FROM {$wpdb->options} WHERE option_name = %s AND option_value = %s",
+						"DELETE FROM $wpdb->options WHERE option_name = %s AND option_value = %s",
 						self::OPTION_LOCK,
 						maybe_serialize( $current )
 					)
@@ -5713,7 +5695,7 @@ final class CentreCatalogueSync {
 
 			$deleted = $wpdb->query(
 				$wpdb->prepare(
-					"DELETE FROM {$wpdb->options} WHERE option_name = %s AND option_value = %s",
+					"DELETE FROM $wpdb->options WHERE option_name = %s AND option_value = %s",
 					self::OPTION_LOCK,
 					maybe_serialize( $current )
 				)
@@ -5931,7 +5913,6 @@ final class CentreCatalogueSync {
 		}
 	}
 }
-
 }
 
 
@@ -6327,7 +6308,6 @@ final class CentreCatalog {
 		return mb_strtolower( trim( remove_accents( $value ) ), 'UTF-8' );
 	}
 }
-
 }
 
 
@@ -6470,7 +6450,6 @@ final class CentreScope {
 		return (bool) preg_match( '/^[A-Za-z0-9]{3,20}$/', $code );
 	}
 }
-
 }
 
 
@@ -6751,7 +6730,6 @@ final class ObserverScope {
 		return $out;
 	}
 }
-
 }
 
 
@@ -8376,7 +8354,6 @@ final class ProcedureAccess {
 		return array_values( array_unique( $out ) );
 	}
 }
-
 }
 
 
@@ -8505,7 +8482,6 @@ final class SiteRest {
 		return array_values( (array) preg_grep( '/^prc_/', $names, PREG_GREP_INVERT ) );
 	}
 }
-
 }
 
 
@@ -9143,7 +9119,6 @@ final class ApplicationActions {
 		return '' === $ymd ? '' : implode( '-', array_reverse( explode( '-', $ymd ) ) );
 	}
 }
-
 }
 
 
@@ -9330,7 +9305,6 @@ final class ProcedureDeletion {
 		return self::$has_applications[ $key ];
 	}
 }
-
 }
 
 
@@ -9842,7 +9816,6 @@ final class ProcedureMetaRegistration {
 		return $spec;
 	}
 }
-
 }
 
 
@@ -10229,7 +10202,6 @@ final class ApplicationMetaRegistration {
 		return $out;
 	}
 }
-
 }
 
 
@@ -10348,7 +10320,6 @@ final class MetaSwap {
 		return true;
 	}
 }
-
 }
 
 
@@ -10539,7 +10510,6 @@ final class ProcedurePostType {
 		}
 	}
 }
-
 }
 
 
@@ -10614,7 +10584,6 @@ final class ApplicationPostType {
 		return ProcedurePostType::cap_map( 'prc_application', 'prc_applications' );
 	}
 }
-
 }
 
 
@@ -10902,7 +10871,6 @@ final class ProcedureTaxonomies {
 		);
 	}
 }
-
 }
 
 
@@ -11218,7 +11186,6 @@ final class Assets {
 		return (string) file_get_contents( $path );
 	}
 }
-
 }
 
 
@@ -11255,7 +11222,6 @@ final class ExitSignal extends \RuntimeException {
 		$this->url = $url;
 	}
 }
-
 }
 
 
@@ -12495,7 +12461,6 @@ final class Shell {
 			. '</svg>';
 	}
 }
-
 }
 
 
@@ -12833,7 +12798,6 @@ final class EditLock {
 		return (string) $user->display_name;
 	}
 }
-
 }
 
 
@@ -12997,7 +12961,6 @@ final class PanelParts {
 		return (string) wp_date( 'j \d\e F \d\e Y', $marca );
 	}
 }
-
 }
 
 
@@ -13101,7 +13064,6 @@ final class FieldErrorView {
 			. '<p>' . esc_html( $intro ) . '</p><ul class="prc-aviso__campos">' . $items . '</ul></div>';
 	}
 }
-
 }
 
 
@@ -13281,7 +13243,6 @@ final class CentreColumns {
 		return array() === $extras ? array() : array_merge( $always, $extras );
 	}
 }
-
 }
 
 
@@ -14207,7 +14168,6 @@ final class Applications {
 		return implode( ';', $fuera );
 	}
 }
-
 }
 
 
@@ -15052,7 +15012,6 @@ final class ApplicationFiles {
 		return $wp_filesystem instanceof \WP_Filesystem_Base ? $wp_filesystem : null;
 	}
 }
-
 }
 
 
@@ -15387,7 +15346,6 @@ final class LinkCopies {
 		}
 	}
 }
-
 }
 
 
@@ -15725,7 +15683,6 @@ final class ProcedurePoster {
 		Shell::leave( ProcedureEditor::url( $procedure_id, ProcedureEditor::PANEL_DATA, array( ProcedureEditor::ARG_NOTICE => self::NOTICE ) ) . '#' . self::SECTION );
 	}
 }
-
 }
 
 
@@ -15905,7 +15862,6 @@ final class ApplicationLog {
 		return $out;
 	}
 }
-
 }
 
 
@@ -16447,7 +16403,6 @@ final class ApplicationOperations {
 		return array() !== $application && ! self::pending_for_school( (int) ( $application['id'] ?? 0 ) );
 	}
 }
-
 }
 
 
@@ -16883,7 +16838,6 @@ final class ApplicationHistory {
 		return '' === $ymd ? '' : implode( '-', array_reverse( explode( '-', $ymd ) ) );
 	}
 }
-
 }
 
 
@@ -17230,7 +17184,6 @@ final class People {
 		);
 	}
 }
-
 }
 
 
@@ -17425,7 +17378,6 @@ final class PeopleExport {
 		return $out;
 	}
 }
-
 }
 
 
@@ -18186,7 +18138,6 @@ final class ApplicationExport {
 		}
 	}
 }
-
 }
 
 
@@ -18445,7 +18396,7 @@ final class ApplicationQuery {
 
 		$filas = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT m.post_id, m.meta_key, m.meta_value FROM {$wpdb->postmeta} m INNER JOIN {$wpdb->posts} p ON p.ID = m.post_id WHERE p.post_type = %s AND p.post_parent = %d AND p.post_status = 'publish' AND m.meta_key IN ({$huecos}) ORDER BY m.meta_id ASC",
+				"SELECT m.post_id, m.meta_key, m.meta_value FROM $wpdb->postmeta m INNER JOIN $wpdb->posts p ON p.ID = m.post_id WHERE p.post_type = %s AND p.post_parent = %d AND p.post_status = 'publish' AND m.meta_key IN ($huecos) ORDER BY m.meta_id ASC",
 				array_merge( array( ApplicationPostType::POST_TYPE, $procedure_id ), $keys )
 			)
 		);
@@ -18617,7 +18568,6 @@ final class ApplicationQuery {
 		return $posts;
 	}
 }
-
 }
 
 
@@ -18806,7 +18756,6 @@ final class PeopleSpecPanel {
 		return $out;
 	}
 }
-
 }
 
 
@@ -19194,7 +19143,6 @@ final class ApplicationsPanel {
 		);
 	}
 }
-
 }
 
 
@@ -19610,7 +19558,6 @@ final class ApplicationActionsPanel {
 		return isset( $request[ $clave ] ) && is_scalar( $request[ $clave ] ) ? trim( sanitize_text_field( wp_unslash( (string) $request[ $clave ] ) ) ) : '';
 	}
 }
-
 }
 
 
@@ -19793,7 +19740,6 @@ final class HomeView {
 		<?php
 	}
 }
-
 }
 
 
@@ -20376,7 +20322,6 @@ final class Home {
 		return $out;
 	}
 }
-
 }
 
 
@@ -21068,7 +21013,6 @@ final class HelpContent {
 		),
 	);
 }
-
 }
 
 
@@ -21238,7 +21182,6 @@ final class HelpView {
 		return (string) ob_get_clean();
 	}
 }
-
 }
 
 
@@ -21440,7 +21383,6 @@ final class Help {
 		return HelpView::html( self::model() );
 	}
 }
-
 }
 
 
@@ -22139,7 +22081,6 @@ final class ProcedureChrome {
 		return array() === $nombre || count( $nombre ) === count( $lista ) ? 'Todos los centros' : implode( ' y ', $nombre );
 	}
 }
-
 }
 
 
@@ -22861,7 +22802,6 @@ final class ProcedureView {
 		return implode( ' · ', wp_list_pluck( $terms, 'name' ) );
 	}
 }
-
 }
 
 
@@ -23028,7 +22968,6 @@ final class DraftNotice {
 			. '</main></body></html>';
 	}
 }
-
 }
 
 
@@ -23424,7 +23363,6 @@ final class WorkspaceView {
 		<?php
 	}
 }
-
 }
 
 
@@ -24031,7 +23969,7 @@ final class Workspace {
 
 		$filas = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT post_parent, COUNT(*) AS n FROM {$wpdb->posts} WHERE post_type = %s AND post_status = 'publish' AND post_parent IN ({$huecos}) GROUP BY post_parent",
+				"SELECT post_parent, COUNT(*) AS n FROM $wpdb->posts WHERE post_type = %s AND post_status = 'publish' AND post_parent IN ($huecos) GROUP BY post_parent",
 				array_merge( array( ApplicationPostType::POST_TYPE ), $ids )
 			)
 		);
@@ -24123,7 +24061,6 @@ final class Workspace {
 		return self::html( self::model() );
 	}
 }
-
 }
 
 
@@ -24387,7 +24324,6 @@ final class ExportDialogView {
 		return ':' === substr( $rotulo, -1 ) ? '(' . $rotulo . ' ' . $texto . ')' : $rotulo . ' (' . $texto . ')';
 	}
 }
-
 }
 
 
@@ -24771,7 +24707,6 @@ final class ApplicationActionsView {
 		return $out . '</ol></details>';
 	}
 }
-
 }
 
 
@@ -25295,7 +25230,6 @@ final class ApplicationsPanelView {
 		return (string) ob_get_clean();
 	}
 }
-
 }
 
 
@@ -25586,7 +25520,6 @@ final class AdvancedPanelView {
 		return (string) ob_get_clean();
 	}
 }
-
 }
 
 
@@ -27139,7 +27072,6 @@ final class ProcedureEditorView {
 		return '<p><a class="' . esc_attr( Assets::button_class( true ) ) . '" href="' . esc_url( $url ) . '">Ver mis procedimientos</a></p>';
 	}
 }
-
 }
 
 
@@ -29041,7 +28973,6 @@ final class ProcedureEditor {
 		return EditLock::render( EditLock::claim( (array) $m['lock'] ) ) . ProcedureEditorView::html( $m );
 	}
 }
-
 }
 
 
@@ -29198,7 +29129,6 @@ final class AdvancedPanel {
 		}
 	}
 }
-
 }
 
 
@@ -29387,7 +29317,6 @@ final class ProcedureDuplicate {
 		);
 	}
 }
-
 }
 
 
@@ -29498,7 +29427,6 @@ final class ProcedureDelete {
 		return 'Se ha enviado el procedimiento a la papelera.';
 	}
 }
-
 }
 
 
@@ -29610,7 +29538,6 @@ final class MeasuredQuestionView {
 			. '</' . $etiqueta . '>';
 	}
 }
-
 }
 
 
@@ -30068,7 +29995,6 @@ final class PeopleView {
 			. '<input class="prc-control" type="date" id="' . esc_attr( $name ) . '" name="' . esc_attr( $name ) . '" value="' . esc_attr( (string) ( $v[ $clave ] ?? '' ) ) . '" /></div>';
 	}
 }
-
 }
 
 
@@ -30351,7 +30277,6 @@ final class ApplicationProgressView {
 		return Shell::render( '', '', (string) ob_get_clean() );
 	}
 }
-
 }
 
 
@@ -30440,7 +30365,6 @@ final class PrivacyNotice {
 		return (string) ( $m['privacy'] ?? '' );
 	}
 }
-
 }
 
 
@@ -30522,7 +30446,6 @@ final class ReceiptSignatureView {
 		return (string) ob_get_clean();
 	}
 }
-
 }
 
 
@@ -31280,7 +31203,6 @@ final class ApplyFormView {
 		return '<p><a class="' . esc_attr( Assets::button_class( true ) ) . '" href="' . esc_url( $url ) . '">' . esc_html( $rotulo ) . '</a></p>';
 	}
 }
-
 }
 
 
@@ -31943,7 +31865,6 @@ final class ApplyForm {
 		return ApplyFormView::html( $m );
 	}
 }
-
 }
 
 
@@ -32083,7 +32004,6 @@ final class WithdrawForm {
 		);
 	}
 }
-
 }
 
 
@@ -32559,7 +32479,6 @@ final class PeopleForm {
 		return implode( '-', array_reverse( explode( '-', $ymd ) ) );
 	}
 }
-
 }
 
 
@@ -32875,7 +32794,6 @@ final class ApplicationProgress {
 		return $timestamp > 0 ? (string) wp_date( 'd-m-Y', $timestamp ) . ' a las ' . (string) wp_date( 'H:i', $timestamp ) : '';
 	}
 }
-
 }
 
 
@@ -33426,7 +33344,6 @@ final class ReceiptSignature {
 		}
 	}
 }
-
 }
 
 
@@ -33691,7 +33608,6 @@ final class MyCentreView {
 		return $escape ? esc_html( $valor ) : $valor;
 	}
 }
-
 }
 
 
@@ -34146,7 +34062,6 @@ final class MyCentre {
 		return MyCentreView::html( self::model() );
 	}
 }
-
 }
 
 
@@ -34310,7 +34225,6 @@ final class ObserveSettings {
 		}
 	}
 }
-
 }
 
 
@@ -34638,7 +34552,6 @@ final class ObserveView {
 			. '<label for="' . esc_attr( 'prc-' . $name ) . '">' . esc_html( $label ) . '</label></div>';
 	}
 }
-
 }
 
 
@@ -35112,7 +35025,6 @@ final class Observe {
 		return ObserveView::html( self::model( $_GET ) );
 	}
 }
-
 }
 
 
@@ -35551,7 +35463,6 @@ final class Messages {
 		return implode( "\n", $lineas ) . "\n";
 	}
 }
-
 }
 
 
@@ -36344,7 +36255,6 @@ final class Mailer {
 		}
 	}
 }
-
 }
 
 
@@ -36532,7 +36442,6 @@ final class ProcedureAdmin {
 		}
 	}
 }
-
 }
 
 
@@ -37206,7 +37115,6 @@ final class Settings {
 		<?php
 	}
 }
-
 }
 
 
@@ -37380,7 +37288,6 @@ final class App {
 		return $padre . '/' . $slug;
 	}
 }
-
 }
 
 

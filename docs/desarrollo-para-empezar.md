@@ -36,7 +36,7 @@ Son siete cosas. Se instalan una vez y ya está.
 |---|---|---|
 | **Docker Desktop** | Levanta un WordPress de mentira en tu ordenador | 4.30 |
 | **Node.js** | Herramientas del entorno | **22** (lo dice `.nvmrc`) |
-| **PHP** | El lenguaje del proyecto; lo usan las comprobaciones | **8.1** |
+| **PHP** | El lenguaje del proyecto; lo usan las comprobaciones | **8.3** |
 | **Composer** | Instala las librerías de PHP | 2.5 |
 | **git** | Guarda el historial de cambios | 2.39 |
 | **gh** | El cliente de GitHub: sirve para crear los PR desde la terminal | 2.40 |

@@ -9,6 +9,7 @@ namespace Prc;
 
 use Prc\Access\ApplicationActions;
 use Prc\Access\ProcedureAccess;
+use Prc\Access\SiteRest;
 use Prc\Admin\ProcedureAdmin;
 use Prc\Admin\Settings;
 use Prc\Centre\CentreCatalogueSync;
@@ -126,6 +127,7 @@ final class App {
 		ProcedureMetaRegistration::register();
 		ApplicationMetaRegistration::register();
 		ProcedureAccess::register();
+		SiteRest::register();
 		ApplicationActions::register();
 		CentreCatalog::register();
 

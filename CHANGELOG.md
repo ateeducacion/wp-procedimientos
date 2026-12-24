@@ -8,6 +8,12 @@ lee de la cabecera superior y la escribe en el `@version` del bundle.
 `make release` crea el tag y la release en GitHub; el despliegue de los snippets
 en el sitio de destino se hace después, con `npm run snippets`.
 
+## [0.1.4] — 2026-12-24
+
+### Seguridad
+
+- **Las rutas de WordPress ya no dicen sin sesión quién ha publicado un procedimiento.** Quien solo publica procedimientos deja de salir en la lista de cuentas de la REST, la tarjeta que se incrusta en otras webs la firma el sitio, y la búsqueda de la REST no da los ámbitos ni los cursos
+
 ## [0.1.3] — 2026-12-24
 
 ### Seguridad

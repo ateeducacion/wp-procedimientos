@@ -6,7 +6,7 @@
  * Priority: 15
  *
  * @package Prc
- * @version 0.1.2
+ * @version 0.1.3
  */
 
 // phpcs:disable
@@ -6901,6 +6901,7 @@ final class ProcedureAccess {
 
 	public static function register(): void {
 		add_filter( 'map_meta_cap', array( self::class, 'map_meta_cap' ), 10, 4 );
+		add_filter( 'rest_request_before_callbacks', array( self::class, 'guard_rest_routes' ), 10, 3 );
 		add_filter( 'rest_pre_insert_prc_procedure', array( self::class, 'validate_rest_areas' ), 10, 2 );
 		add_action( 'admin_init', array( self::class, 'validate_admin_areas' ) );
 		add_filter( 'wp_insert_post_data', array( self::class, 'guard_parent' ), 10, 2 );
@@ -7008,6 +7009,29 @@ final class ProcedureAccess {
 		if ( array() !== $areas ) {
 			wp_set_object_terms( $post_id, $areas, ProcedureTaxonomies::AREA );
 		}
+	}
+
+
+
+
+
+
+
+
+
+
+
+
+
+	public static function guard_rest_routes( $response, $handler, $request ) {
+		unset( $handler );
+		if ( is_wp_error( $response ) || ! preg_match( '#^/wp/v2/prc_#i', $request->get_route() ) ) {
+			return $response;
+		}
+		if ( current_user_can( 'edit_prc_procedures' ) || self::can_manage_procedures() || self::is_manager() ) {
+			return $response;
+		}
+		return new \WP_Error( 'prc_rest_forbidden', 'Entre con una cuenta que gestione procedimientos.', array( 'status' => rest_authorization_required_code() ) );
 	}
 
 

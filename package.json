@@ -1,16 +1,16 @@
 {
   "devDependencies": {
     "@erseco/autofirma-client": "1.9.3",
-    "@erseco/code-snippets-client": "0.2.0",
-    "@vitest/coverage-v8": "^5.1.1",
-    "@wordpress/env": "^12.2.0",
+    "@erseco/code-snippets-client": "0.2.1",
+    "@vitest/coverage-v8": "^5.1.2",
+    "@wordpress/env": "^12.4.1",
     "bootstrap": "5.3.9",
     "bootstrap-icons": "1.13.2",
-    "jsdom": "^31.0.1",
+    "jsdom": "^31.3.0",
     "jspdf": "4.2.1",
-    "playwright": "^1.65.1",
-    "sweetalert2": "11.26.25",
-    "vite": "^8.3.8",
+    "playwright": "^1.66.1",
+    "sweetalert2": "11.26.28",
+    "vite": "^8.4.4",
     "vitest": "^5.0.3"
   },
   "scripts": {

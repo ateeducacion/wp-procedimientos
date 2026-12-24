@@ -114,6 +114,7 @@ src/Prc/
 ├── Access/CentreScope.php                  Código de centro de la persona (fail-closed)
 ├── Access/ObserverScope.php                Zonas de quien consulta, sus centros del catálogo y lo que nunca se enseña
 ├── Access/ProcedureAccess.php              Único guardián: caps, ámbito, centro, zona, map_meta_cap, pre_get_posts
+├── Access/SiteRest.php                     Lo del aplicativo que no cuentan las rutas REST del sitio: cuentas, oEmbed y búsqueda (ADR-0053)
 ├── Access/ApplicationActions.php           Retirar, restaurar, prórroga y en nombre de un centro: las reglas que resuelve map_meta_cap (ADR-0044)
 ├── Access/ProcedureDeletion.php           Quién borra un procedimiento y cuándo: borrador sin solicitudes; delete_post en map_meta_cap (ADR-0007)
 ├── Meta/ProcedureMetaRegistration.php      register_post_meta con tipo, sanitize y auth_callback
@@ -547,7 +548,7 @@ su origen en [`.agents/skills/README.md`](.agents/skills/README.md)—:
 
 | Para | Skills |
 |---|---|
-| Seguridad | `security-audit`, `wp-plugin-security`, `github-actions-hardening` |
+| Seguridad | `wp-plugin-security`, `github-actions-hardening` |
 | WordPress | `wp-plugin-development`, `wp-performance`, `wp-wpcli-and-ops`, `wp-project-triage`, `wp-playground`, `blueprint` |
 | Pruebas | `playwright-cli` |
 | Despliegue | `wp-code-snippets` |

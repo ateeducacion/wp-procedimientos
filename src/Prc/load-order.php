@@ -39,6 +39,7 @@ return array(
 	'Access/CentreScope.php',
 	'Access/ObserverScope.php',
 	'Access/ProcedureAccess.php',
+	'Access/SiteRest.php',
 	'Access/ApplicationActions.php',
 	'Access/ProcedureDeletion.php',
 	'Meta/ProcedureMetaRegistration.php',

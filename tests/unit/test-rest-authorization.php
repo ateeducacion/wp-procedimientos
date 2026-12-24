@@ -265,6 +265,18 @@ class Test_Rest_Authorization extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Lo que cierra las rutas es el enganche de `register()`: sin él, WordPress
+	 * vuelve a darlas a cualquiera.
+	 */
+	public function test_registering_the_guard_is_what_closes_the_routes() {
+		remove_filter( 'rest_request_before_callbacks', array( ProcedureAccess::class, 'guard_rest_routes' ) );
+		$this->assertSame( 200, $this->request( 0, 'GET', '/wp/v2/prc_procedure' )->get_status() );
+
+		ProcedureAccess::register();
+		$this->assertSame( 401, $this->request( 0, 'GET', '/wp/v2/prc_procedure' )->get_status() );
+	}
+
+	/**
 	 * Los ámbitos y los cursos van con lo que clasifican.
 	 */
 	public function test_the_taxonomies_need_a_session_and_the_capability() {

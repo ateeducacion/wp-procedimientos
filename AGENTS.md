@@ -32,7 +32,12 @@ shortcodes son los que dice ahí.
   - `make bundle` → genera `snippets/prc-procedimientos-app.bundle.php`;
   - `snippets/*.php` → `make sync-snippets` los lleva al entorno local;
     `npm run snippets` (el cliente `@erseco/code-snippets-client`) los lleva al
-    sitio de destino, con las credenciales del `.env`.
+    sitio de destino, con las credenciales del `.env`;
+  - `npm run backup` → copia los datos del sitio de destino en
+    `.local/backups/`, **antes de cada despliegue**. Solo lee. Guarda las
+    convocatorias, las solicitudes, los ajustes y los datos de usuario del
+    aplicativo, no los ficheros subidos. El sitio necesita una vez el snippet
+    «Copia de datos (solo lectura)», que viene en el paquete del cliente.
 - El repo se monta en el contenedor en `wp-content/prc-dev`.
 - `.local/` es material de investigación del sistema anterior, con datos
   personales: **no se versiona y no se toca**.

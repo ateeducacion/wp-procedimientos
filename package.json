@@ -1,7 +1,7 @@
 {
   "devDependencies": {
     "@erseco/autofirma-client": "1.9.3",
-    "@erseco/code-snippets-client": "0.2.1",
+    "@erseco/code-snippets-client": "0.3.0",
     "@vitest/coverage-v8": "^5.1.2",
     "@wordpress/env": "^12.4.1",
     "bootstrap": "5.3.9",
@@ -17,7 +17,8 @@
     "wp-env": "wp-env",
     "test:browser": "node tests/browser/confirmacion.js",
     "test:js": "vitest run",
-    "snippets": "wp-code-snippets --env-file .env"
+    "snippets": "wp-code-snippets --env-file .env",
+    "backup": "wp-code-snippets backup --env-file .env --prefix prc --output .local/backups"
   },
   "engines": {
     "node": ">=22.14.0"

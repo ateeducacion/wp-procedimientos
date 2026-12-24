@@ -30,6 +30,21 @@ final class ProcedureEditorView {
 	private const NEW_QUESTIONS = 3;
 
 	/**
+	 * The sections of «Datos»: anchor => title, for the page and for its index (#129).
+	 *
+	 * «Promociona» y «Más información» comparten fila, y también entrada.
+	 */
+	private const DATA_INDEX = array(
+		'prc-datos-generales'          => 'Ajustes generales',
+		'prc-datos-promociona'         => 'Promociona y más información',
+		'prc-datos-diseno'             => 'Aspectos de diseño',
+		'prc-datos-plazos'             => 'Plazos',
+		'prc-datos-solicitud'          => 'La solicitud',
+		ProcedurePoster::SECTION       => 'Cartel',
+		ProcedureEditor::SECTION_LINKS => 'Enlaces: resolución y listados',
+	);
+
+	/**
 	 * Paint the workshop.
 	 *
 	 * @param array<string, mixed> $m What ProcedureEditor::model() returned.
@@ -100,7 +115,7 @@ final class ProcedureEditorView {
 			ProcedureEditor::PANEL_PUBLISH => self::publish_panel( $m ),
 			ProcedureEditor::PANEL_PEOPLE => PeopleView::spec_panel( $m ),
 			ProcedureEditor::PANEL_ADVANCED => AdvancedPanelView::html( $m ),
-			default => self::data_panel( $m ) . ( true === $m['nuevo'] ? '' : self::poster_section( $m ) . self::links_section( $m ) ),
+			default => true === $m['nuevo'] ? self::data_panel( $m ) : PanelParts::indexed( self::DATA_INDEX, self::data_panel( $m ) . self::poster_section( $m ) . self::links_section( $m ) ),
 		};
 	}
 
@@ -365,21 +380,21 @@ final class ProcedureEditorView {
 
 		// Los cuatro rótulos son los literales del sistema que se sustituye: quien
 		// da de alta lleva años leyéndolos y pidió esta pantalla igual que aquella.
-		$secciones  = PanelParts::section( 'Ajustes generales', self::general_fields( $m, $v, $listas, $nuevo ) );
+		$secciones  = self::indexed_section( 'prc-datos-generales', self::general_fields( $m, $v, $listas, $nuevo ) );
 		$secciones .= '<div class="prc-form__mitades">'
-			. PanelParts::section( 'Promociona', self::area_field( $v, (array) ( $listas['area'] ?? array() ), (array) ( $m['foreign_areas'] ?? array() ) ) )
+			. PanelParts::section( 'Promociona', self::area_field( $v, (array) ( $listas['area'] ?? array() ), (array) ( $m['foreign_areas'] ?? array() ) ), 'prc-datos-promociona' )
 			. PanelParts::section( 'Más información', self::email_fields( $v ) )
 			. '</div>';
-		$secciones .= PanelParts::section( 'Aspectos de diseño', self::palette_field( $m, $v ) );
+		$secciones .= self::indexed_section( 'prc-datos-diseno', self::palette_field( $m, $v ) );
 		if ( ! $nuevo ) {
-			$secciones .= PanelParts::section( 'Plazos', self::date_fields( $v, (string) $m['today'] ) );
-			$secciones .= PanelParts::section( 'La solicitud', self::request_fields( $v ) );
+			$secciones .= self::indexed_section( 'prc-datos-plazos', self::date_fields( $v, (string) $m['today'] ) );
+			$secciones .= self::indexed_section( 'prc-datos-solicitud', self::request_fields( $v ) );
 			// Qué centros pueden solicitar va en «Avanzado» (#80).
 		}
 
 		ob_start();
 		?>
-		<form class="prc-form prc-form--taller<?php echo $nuevo ? ' prc-form--alta' : ''; ?>" method="post" action="<?php echo esc_url( '#' . Shell::NOTICE_ANCHOR ); ?>" data-prc-dirty-guard>
+		<form class="prc-form prc-form--taller <?php echo $nuevo ? 'prc-form--alta' : 'prc-isla'; ?>" method="post" action="<?php echo esc_url( '#' . Shell::NOTICE_ANCHOR ); ?>" data-prc-dirty-guard>
 			<?php wp_nonce_field( ProcedureEditor::nonce_action( $op ), ProcedureEditor::nonce_name( $op ), false ); ?>
 			<input type="hidden" name="<?php echo esc_attr( ProcedureEditor::FIELD_DO ); ?>" value="<?php echo esc_attr( $op ); ?>" />
 			<input type="hidden" name="<?php echo esc_attr( ProcedureEditor::FIELD_PROCEDURE ); ?>" value="<?php echo esc_attr( (string) (int) $m['procedure_id'] ); ?>" />
@@ -388,6 +403,17 @@ final class ProcedureEditorView {
 		</form>
 		<?php
 		return (string) ob_get_clean();
+	}
+
+	/**
+	 * A section of «Datos» with the anchor and the title its index uses.
+	 *
+	 * @param string $id        Anchor, a key of DATA_INDEX.
+	 * @param string $contenido Already escaped markup of the fields.
+	 * @return string
+	 */
+	private static function indexed_section( string $id, string $contenido ): string {
+		return PanelParts::section( self::DATA_INDEX[ $id ], $contenido, $id );
 	}
 
 	/**
@@ -1115,12 +1141,12 @@ final class ProcedureEditorView {
 
 		ob_start();
 		?>
-		<form class="prc-form prc-form--taller" id="<?php echo esc_attr( ProcedurePoster::SECTION ); ?>" method="post" enctype="multipart/form-data" action="<?php echo esc_url( '#' . Shell::NOTICE_ANCHOR ); ?>" data-prc-dirty-guard>
+		<form class="prc-form prc-form--taller prc-isla" id="<?php echo esc_attr( ProcedurePoster::SECTION ); ?>" method="post" enctype="multipart/form-data" action="<?php echo esc_url( '#' . Shell::NOTICE_ANCHOR ); ?>" data-prc-dirty-guard>
 			<?php wp_nonce_field( ProcedureEditor::nonce_action( $op ), ProcedureEditor::nonce_name( $op ), false ); ?>
 			<input type="hidden" name="<?php echo esc_attr( ProcedureEditor::FIELD_DO ); ?>" value="<?php echo esc_attr( $op ); ?>" />
 			<input type="hidden" name="<?php echo esc_attr( ProcedureEditor::FIELD_PROCEDURE ); ?>" value="<?php echo esc_attr( (string) (int) $m['procedure_id'] ); ?>" />
 			<fieldset class="prc-seccion-campos">
-				<legend class="prc-seccion__titulo">Cartel</legend>
+				<legend class="prc-seccion__titulo"><?php echo esc_html( self::DATA_INDEX[ ProcedurePoster::SECTION ] ); ?></legend>
 				<p class="prc-intro">Es la imagen de la tarjeta en la portada y de la ficha pública. Sin cartel, la tarjeta lleva el logo del ámbito.</p>
 				<?php echo self::poster_field( $poster ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- construido escapado. ?>
 				<div class="prc-campo">
@@ -1224,12 +1250,12 @@ final class ProcedureEditorView {
 
 		ob_start();
 		?>
-		<form class="prc-form prc-form--taller" id="<?php echo esc_attr( ProcedureEditor::SECTION_LINKS ); ?>" method="post" action="<?php echo esc_url( '#' . Shell::NOTICE_ANCHOR ); ?>" data-prc-dirty-guard>
+		<form class="prc-form prc-form--taller prc-isla" id="<?php echo esc_attr( ProcedureEditor::SECTION_LINKS ); ?>" method="post" action="<?php echo esc_url( '#' . Shell::NOTICE_ANCHOR ); ?>" data-prc-dirty-guard>
 			<?php wp_nonce_field( ProcedureEditor::nonce_action( $op ), ProcedureEditor::nonce_name( $op ), false ); ?>
 			<input type="hidden" name="<?php echo esc_attr( ProcedureEditor::FIELD_DO ); ?>" value="<?php echo esc_attr( $op ); ?>" />
 			<input type="hidden" name="<?php echo esc_attr( ProcedureEditor::FIELD_PROCEDURE ); ?>" value="<?php echo esc_attr( (string) (int) $m['procedure_id'] ); ?>" />
 			<fieldset class="prc-seccion-campos">
-				<legend class="prc-seccion__titulo">Enlaces: resolución y listados</legend>
+				<legend class="prc-seccion__titulo"><?php echo esc_html( self::DATA_INDEX[ ProcedureEditor::SECTION_LINKS ] ); ?></legend>
 				<p class="prc-intro">Son enlaces a donde ya están publicados, y en público se enlaza esa dirección.
 					Al guardar, el aplicativo se queda además una copia privada del PDF por si el enlace deja de funcionar:
 					solo la descarga quien gestiona el procedimiento.</p>

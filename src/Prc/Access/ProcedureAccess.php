@@ -268,7 +268,10 @@ final class ProcedureAccess {
 	 */
 	public static function guard_rest_routes( $response, $handler, $request ) {
 		unset( $handler );
-		if ( is_wp_error( $response ) || ! preg_match( '#^/wp/v2/prc_#i', $request->get_route() ) || current_user_can( 'edit_prc_procedures' ) ) {
+		if ( is_wp_error( $response ) || ! preg_match( '#^/wp/v2/prc_#i', $request->get_route() ) ) {
+			return $response;
+		}
+		if ( current_user_can( 'edit_prc_procedures' ) || self::can_manage_procedures() || self::is_manager() ) {
 			return $response;
 		}
 		return new \WP_Error( 'prc_rest_forbidden', 'Entre con una cuenta que gestione procedimientos.', array( 'status' => rest_authorization_required_code() ) );

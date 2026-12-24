@@ -265,6 +265,27 @@ class Test_Rest_Authorization extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Un rol hecho a mano trabaja con las capacidades del aplicativo, y con
+	 * cualquiera de las dos pasa el filtro; lo que pueda hacer detrás lo sigue
+	 * decidiendo WordPress. Gestionar procedimientos sin ningún ámbito no abre
+	 * nada, como en el taller.
+	 */
+	public function test_the_application_capabilities_open_the_routes_too() {
+		$caso = $this->two_areas( 'publish' );
+		foreach ( array( ProcedureAccess::CAP_MANAGE, ProcedureAccess::CAP_MANAGE_PROCEDURES ) as $capacidad ) {
+			$perfil = (int) self::factory()->user->create( array( 'role' => 'subscriber' ) );
+			get_userdata( $perfil )->add_cap( $capacidad );
+			if ( ProcedureAccess::CAP_MANAGE_PROCEDURES === $capacidad ) {
+				$this->assertSame( 403, $this->request( $perfil, 'GET', '/wp/v2/prc_procedure' )->get_status(), 'sin ámbito' );
+				update_user_option( $perfil, ProcedureAccess::USER_AREA_META, array( $caso['area'] ) );
+			}
+			$this->assertSame( 200, $this->request( $perfil, 'GET', '/wp/v2/prc_procedure/' . $caso['procedure'] )->get_status(), $capacidad );
+			$this->assertSame( 200, $this->request( $perfil, 'GET', '/wp/v2/' . ProcedureTaxonomies::AREA )->get_status(), $capacidad );
+			$this->assertSame( 403, $this->request( $perfil, 'POST', '/wp/v2/prc_procedure/' . $caso['procedure'], array( 'title' => 'Otro' ) )->get_status(), $capacidad );
+		}
+	}
+
+	/**
 	 * Lo que cierra las rutas es el enganche de `register()`: sin él, WordPress
 	 * vuelve a darlas a cualquiera.
 	 */

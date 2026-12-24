@@ -111,8 +111,8 @@ final class PanelParts {
 	 * A panel with its section index on the left (#129).
 	 *
 	 * Solo enlaces a anclas de la misma página: no esconde nada ni cambia lo
-	 * que se guarda. El guion resalta la sección a la vista; en el móvil, el
-	 * índice no se pinta.
+	 * que se guarda. La sección a la vista la resalta la hoja de estilos; en
+	 * el móvil, el índice no se pinta.
 	 *
 	 * @param array<string, string> $secciones Anchor => label, in page order.
 	 * @param string                $panel     Already escaped markup of the panel.
@@ -124,7 +124,7 @@ final class PanelParts {
 			$enlaces .= '<li><a href="#' . esc_attr( $id ) . '">' . esc_html( $rotulo ) . '</a></li>';
 		}
 		return '<div class="prc-con-indice">'
-			. '<nav class="prc-indice" aria-label="Secciones del panel" data-prc-indice><ul>' . $enlaces . '</ul></nav>'
+			. '<nav class="prc-indice" aria-label="Secciones del panel"><ul>' . $enlaces . '</ul></nav>'
 			. '<div class="prc-con-indice__cuerpo">' . $panel . '</div>'
 			. '</div>';
 	}

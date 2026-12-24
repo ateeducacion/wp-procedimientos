@@ -278,8 +278,8 @@ class Test_Procedure_Editor extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Each form of the workshop is a box, and «Datos» and «Avanzado» carry an
-	 * index whose every link lands on a section of the panel (#129).
+	 * Panels with several forms put each one in a box, and their index links
+	 * every section by the title it has on the page (#129).
 	 */
 	public function test_each_form_is_a_box_and_the_index_links_every_section() {
 		list( , $uid, $procedimiento ) = $this->mio();
@@ -287,28 +287,65 @@ class Test_Procedure_Editor extends WP_UnitTestCase {
 
 		$datos = ProcedureEditorView::html( $this->modelo( $procedimiento ) );
 		$this->assertSame( 3, preg_match_all( '/<form class="[^"]*\bprc-isla\b/', $datos ), 'datos, cartel y enlaces' );
-		preg_match_all( '/<nav class="prc-indice"[^>]*>.*?<\/nav>/s', $datos, $indice );
-		$this->assertCount( 1, $indice[0] );
-		preg_match_all( '/href="#([^"]+)"/', $indice[0][0], $anclas );
+		$indice = $this->indice( $datos );
 		$this->assertSame(
-			array( 'prc-datos-generales', 'prc-datos-promociona', 'prc-datos-informacion', 'prc-datos-diseno', 'prc-datos-plazos', 'prc-datos-solicitud', ProcedurePoster::SECTION, ProcedureEditor::SECTION_LINKS ),
-			$anclas[1]
+			array( 'prc-datos-generales', 'prc-datos-promociona', 'prc-datos-diseno', 'prc-datos-plazos', 'prc-datos-solicitud', ProcedurePoster::SECTION, ProcedureEditor::SECTION_LINKS ),
+			array_keys( $indice )
 		);
-		foreach ( $anclas[1] as $ancla ) {
-			$this->assertStringContainsString( ' id="' . $ancla . '"', $datos, $ancla );
-		}
+		// Comparten fila, así que comparten entrada: con dos, una no se marcaría nunca.
+		$this->assertSame( 'Promociona y más información', $indice['prc-datos-promociona'] );
+		unset( $indice['prc-datos-promociona'] );
+		$this->assertIndexNamesSections( $indice, $datos );
 
+		$this->acting_as( $this->administrator() );
 		$avanzado = ProcedureEditorView::html( $this->modelo( $procedimiento, ProcedureEditor::PANEL_ADVANCED ) );
-		preg_match_all( '/<nav class="prc-indice"[^>]*>.*?<\/nav>/s', $avanzado, $indice );
-		preg_match_all( '/href="#([^"]+)"/', $indice[0][0], $anclas );
-		$this->assertNotEmpty( $anclas[1] );
-		foreach ( $anclas[1] as $ancla ) {
-			$this->assertMatchesRegularExpression( '/<section class="prc-seccion-campos prc-isla" id="' . $ancla . '"/', $avanzado, $ancla );
-		}
+		$this->assertSame( 4, preg_match_all( '/<section class="prc-seccion-campos prc-isla" id="/', $avanzado ) );
+		$indice = $this->indice( $avanzado );
+		$this->assertSame( array( ProcedureEditor::SECTION_CENTRES, AdvancedPanel::SECTION_SIGNATURE, ProcedureEditor::SECTION_OBSERVE, ProcedureEditor::SECTION_CODE ), array_keys( $indice ) );
+		$this->assertIndexNamesSections( $indice, $avanzado );
+	}
 
-		$preguntas = ProcedureEditorView::html( $this->modelo( $procedimiento, ProcedureEditor::PANEL_QUESTIONS ) );
-		$this->assertStringNotContainsString( 'prc-indice', $preguntas, 'solo «Datos» y «Avanzado» llevan índice' );
-		$this->assertStringNotContainsString( 'prc-indice', ProcedureEditorView::html( ProcedureEditor::model() ), 'ni el alta' );
+	/** Where there is a single form there is nothing to tell apart: no box, no index (#129). */
+	public function test_panels_with_a_single_form_have_neither_box_nor_index() {
+		list( , $uid, $procedimiento ) = $this->mio();
+		$this->acting_as( $uid );
+
+		$pantallas = array(
+			'alta'                           => ProcedureEditor::model(),
+			ProcedureEditor::PANEL_QUESTIONS => $this->modelo( $procedimiento, ProcedureEditor::PANEL_QUESTIONS ),
+			ProcedureEditor::PANEL_PEOPLE    => $this->modelo( $procedimiento, ProcedureEditor::PANEL_PEOPLE ),
+		);
+		foreach ( $pantallas as $cual => $modelo ) {
+			$html = ProcedureEditorView::html( $modelo );
+			$this->assertStringContainsString( 'prc-form--taller', $html, $cual );
+			$this->assertStringNotContainsString( 'prc-isla', $html, $cual );
+			$this->assertStringNotContainsString( 'prc-indice', $html, $cual );
+		}
+	}
+
+	/**
+	 * The section index of a panel.
+	 *
+	 * @param string $html Panel.
+	 * @return array<string, string> Anchor => label.
+	 */
+	private function indice( string $html ): array {
+		$this->assertSame( 1, preg_match( '/<nav class="prc-indice"[^>]*>.*?<\/nav>/s', $html, $nav ) );
+		preg_match_all( '/<a href="#([^"]+)">([^<]+)<\/a>/', $nav[0], $enlaces );
+		return array_combine( $enlaces[1], $enlaces[2] );
+	}
+
+	/**
+	 * Each link carries the title of the section it leads to.
+	 *
+	 * @param array<string, string> $indice Anchor => label.
+	 * @param string                $html   Panel.
+	 */
+	private function assertIndexNamesSections( array $indice, string $html ): void {
+		foreach ( $indice as $ancla => $rotulo ) {
+			$this->assertSame( 1, preg_match( '/ id="' . $ancla . '".*?class="prc-seccion__titulo"[^>]*>([^<]+)</s', $html, $titulo ), $ancla );
+			$this->assertSame( $titulo[1], $rotulo, $ancla );
+		}
 	}
 
 	/** A manager's forged JavaScript is ignored while CSS is saved. */

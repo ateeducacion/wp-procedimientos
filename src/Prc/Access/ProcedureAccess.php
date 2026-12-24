@@ -144,6 +144,7 @@ final class ProcedureAccess {
 	 */
 	public static function register(): void {
 		add_filter( 'map_meta_cap', array( self::class, 'map_meta_cap' ), 10, 4 );
+		add_filter( 'rest_request_before_callbacks', array( self::class, 'guard_rest_routes' ), 10, 3 );
 		add_filter( 'rest_pre_insert_prc_procedure', array( self::class, 'validate_rest_areas' ), 10, 2 );
 		add_action( 'admin_init', array( self::class, 'validate_admin_areas' ) );
 		add_filter( 'wp_insert_post_data', array( self::class, 'guard_parent' ), 10, 2 );
@@ -251,6 +252,26 @@ final class ProcedureAccess {
 		if ( array() !== $areas ) {
 			wp_set_object_terms( $post_id, $areas, ProcedureTaxonomies::AREA );
 		}
+	}
+
+	/**
+	 * Keep the core REST routes of the application for those who edit its content.
+	 *
+	 * Lo público lo enseña la web; la REST está porque la necesita el editor de
+	 * bloques, y WordPress da a cualquiera todo lo que esté publicado (ADR-0052).
+	 * WordPress empareja las rutas sin distinguir mayúsculas, y aquí también.
+	 *
+	 * @param mixed                $response Response so far, or a prior error.
+	 * @param array<string, mixed> $handler  Route handler.
+	 * @param \WP_REST_Request     $request  REST request.
+	 * @return mixed
+	 */
+	public static function guard_rest_routes( $response, $handler, $request ) {
+		unset( $handler );
+		if ( is_wp_error( $response ) || ! preg_match( '#^/wp/v2/prc_#i', $request->get_route() ) || current_user_can( 'edit_prc_procedures' ) ) {
+			return $response;
+		}
+		return new \WP_Error( 'prc_rest_forbidden', 'Entre con una cuenta que gestione procedimientos.', array( 'status' => rest_authorization_required_code() ) );
 	}
 
 	/**

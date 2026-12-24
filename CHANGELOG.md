@@ -8,6 +8,12 @@ lee de la cabecera superior y la escribe en el `@version` del bundle.
 `make release` crea el tag y la release en GitHub; el despliegue de los snippets
 en el sitio de destino se hace después, con `npm run snippets`.
 
+## [0.1.3] — 2026-12-24
+
+### Seguridad
+
+- **Los procedimientos ya no se leen por la REST de WordPress sin sesión.** Hace falta una cuenta que gestione procedimientos. Las fichas públicas se ven igual que siempre
+
 ## [0.1.2] — 2026-11-24
 
 ### Añadido

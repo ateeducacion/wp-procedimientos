@@ -235,20 +235,91 @@ class Test_Rest_Authorization extends WP_UnitTestCase {
 	}
 
 	/**
-	 * La ficha publicada sigue siendo pública: es la puerta de entrada del
-	 * aplicativo y no la cierra nadie.
+	 * La ficha publicada la enseña la web, no la REST: sin sesión, o sin
+	 * gestionar procedimientos, por aquí no sale nada (ADR-0052).
 	 */
-	public function test_a_published_procedure_stays_public() {
-		$caso = $this->two_areas( 'publish' );
+	public function test_a_published_procedure_needs_a_session_and_the_capability() {
+		$caso   = $this->two_areas( 'publish' );
+		$ficha  = '/wp/v2/prc_procedure/' . $caso['procedure'];
+		$rutas  = array( '/wp/v2/prc_procedure', $ficha, strtoupper( $ficha ) );
+		$perfil = array(
+			0                             => 401,
+			$this->school_head( 'C0001' ) => 403,
+		);
 
-		foreach ( array( 0, $this->school_head( 'C0001' ), $caso['theirs'] ) as $quien ) {
-			$item = $this->request( $quien, 'GET', '/wp/v2/prc_procedure/' . $caso['procedure'] );
-			$this->assertSame( 200, $item->get_status() );
-			$this->assertStringContainsString( self::SECRETO, wp_json_encode( $item->get_data() ) );
+		foreach ( $rutas as $ruta ) {
+			foreach ( $perfil as $quien => $estado ) {
+				$item = $this->request( $quien, 'GET', $ruta );
+				$this->assertSame( $estado, $item->get_status(), $ruta );
+				$this->assertStringNotContainsString( self::SECRETO, wp_json_encode( $item->get_data() ), $ruta );
+			}
 		}
 
-		$lista = $this->request( 0, 'GET', '/wp/v2/prc_procedure' );
-		$this->assertContains( $caso['procedure'], $this->ids( $lista ) );
+		// El editor de bloques de quien gestiona sigue leyendo lo publicado.
+		foreach ( array( $caso['mine'], $caso['theirs'] ) as $quien ) {
+			$item = $this->request( $quien, 'GET', $ficha );
+			$this->assertSame( 200, $item->get_status() );
+			$this->assertStringContainsString( self::SECRETO, wp_json_encode( $item->get_data() ) );
+			$this->assertContains( $caso['procedure'], $this->ids( $this->request( $quien, 'GET', '/wp/v2/prc_procedure' ) ) );
+		}
+	}
+
+	/**
+	 * Un rol hecho a mano trabaja con las capacidades del aplicativo, y con
+	 * cualquiera de las dos pasa el filtro; lo que pueda hacer detrás lo sigue
+	 * decidiendo WordPress. Gestionar procedimientos sin ningún ámbito no abre
+	 * nada, como en el taller.
+	 */
+	public function test_the_application_capabilities_open_the_routes_too() {
+		$caso = $this->two_areas( 'publish' );
+		foreach ( array( ProcedureAccess::CAP_MANAGE, ProcedureAccess::CAP_MANAGE_PROCEDURES ) as $capacidad ) {
+			$perfil = (int) self::factory()->user->create( array( 'role' => 'subscriber' ) );
+			get_userdata( $perfil )->add_cap( $capacidad );
+			if ( ProcedureAccess::CAP_MANAGE_PROCEDURES === $capacidad ) {
+				$this->assertSame( 403, $this->request( $perfil, 'GET', '/wp/v2/prc_procedure' )->get_status(), 'sin ámbito' );
+				update_user_option( $perfil, ProcedureAccess::USER_AREA_META, array( $caso['area'] ) );
+			}
+			$this->assertSame( 200, $this->request( $perfil, 'GET', '/wp/v2/prc_procedure/' . $caso['procedure'] )->get_status(), $capacidad );
+			$this->assertSame( 200, $this->request( $perfil, 'GET', '/wp/v2/' . ProcedureTaxonomies::AREA )->get_status(), $capacidad );
+			$this->assertSame( 403, $this->request( $perfil, 'POST', '/wp/v2/prc_procedure/' . $caso['procedure'], array( 'title' => 'Otro' ) )->get_status(), $capacidad );
+		}
+	}
+
+	/**
+	 * Lo que cierra las rutas es el enganche de `register()`: sin él, WordPress
+	 * vuelve a darlas a cualquiera.
+	 */
+	public function test_registering_the_guard_is_what_closes_the_routes() {
+		remove_filter( 'rest_request_before_callbacks', array( ProcedureAccess::class, 'guard_rest_routes' ) );
+		$this->assertSame( 200, $this->request( 0, 'GET', '/wp/v2/prc_procedure' )->get_status() );
+
+		ProcedureAccess::register();
+		$this->assertSame( 401, $this->request( 0, 'GET', '/wp/v2/prc_procedure' )->get_status() );
+	}
+
+	/**
+	 * Los ámbitos y los cursos van con lo que clasifican.
+	 */
+	public function test_the_taxonomies_need_a_session_and_the_capability() {
+		$gestion = $this->two_areas( 'publish' )['mine'];
+		foreach ( array( ProcedureTaxonomies::AREA, ProcedureTaxonomies::COURSE ) as $taxonomia ) {
+			$this->assertSame( 401, $this->request( 0, 'GET', '/wp/v2/' . $taxonomia )->get_status(), $taxonomia );
+			$this->assertSame( 200, $this->request( $gestion, 'GET', '/wp/v2/' . $taxonomia )->get_status(), $taxonomia );
+		}
+	}
+
+	/**
+	 * Cerrar la REST no cierra la web: la ficha es la puerta de entrada del
+	 * aplicativo y se ve sin entrar. El resto de la REST del sitio, igual.
+	 */
+	public function test_the_public_page_and_the_rest_of_the_site_stay_open() {
+		$caso = $this->two_areas( 'publish' );
+		wp_set_current_user( 0 );
+
+		$this->go_to( get_permalink( $caso['procedure'] ) );
+		$this->assertTrue( is_singular( ProcedurePostType::POST_TYPE ) );
+		$this->assertSame( $caso['procedure'], get_queried_object_id() );
+		$this->assertSame( 200, $this->request( 0, 'GET', '/wp/v2/posts' )->get_status() );
 	}
 
 	/**
@@ -549,9 +620,15 @@ class Test_Rest_Authorization extends WP_UnitTestCase {
 			$this->assertStringNotContainsString( ApplicationPostType::POST_TYPE, $ruta );
 		}
 
-		foreach ( array( $head, $caso['mine'], $caso['theirs'], 0 ) as $quien ) {
+		$perfiles = array(
+			$head           => 403,
+			$caso['mine']   => 404,
+			$caso['theirs'] => 404,
+			0               => 401,
+		);
+		foreach ( $perfiles as $quien => $estado ) {
 			$item = $this->request( $quien, 'GET', '/wp/v2/prc_procedure/' . $solicitud );
-			$this->assertSame( 404, $item->get_status() );
+			$this->assertSame( $estado, $item->get_status() );
 		}
 	}
 
@@ -609,7 +686,7 @@ class Test_Rest_Authorization extends WP_UnitTestCase {
 		$caso = $this->two_areas( 'publish' );
 		update_post_meta( $caso['procedure'], \Prc\Meta\ProcedureMetaKeys::CONTACT_EMAILS, array( 'alguien@example.org' ) );
 
-		$item = $this->request( 0, 'GET', '/wp/v2/prc_procedure/' . $caso['procedure'] );
+		$item = $this->request( $caso['mine'], 'GET', '/wp/v2/prc_procedure/' . $caso['procedure'] );
 		$this->assertSame( 200, $item->get_status() );
 		$this->assertStringNotContainsString( 'alguien@example.org', wp_json_encode( $item->get_data() ) );
 	}
@@ -625,7 +702,8 @@ class Test_Rest_Authorization extends WP_UnitTestCase {
 		$head = $this->school_head( 'C0001' );
 		$this->assertFalse( ProcedureAccess::can_apply( $head, $caso['procedure'] ) );
 
-		$item = $this->request( 0, 'GET', '/wp/v2/prc_procedure/' . $caso['procedure'] );
+		$item = $this->request( $caso['mine'], 'GET', '/wp/v2/prc_procedure/' . $caso['procedure'] );
+		$this->assertSame( 200, $item->get_status() );
 		$this->assertStringNotContainsString( 'LISTA01', wp_json_encode( $item->get_data() ) );
 		$this->assertStringNotContainsString( 'Isla Inventada', wp_json_encode( $item->get_data() ) );
 

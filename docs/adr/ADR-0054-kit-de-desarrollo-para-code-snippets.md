@@ -1,5 +1,5 @@
 ---
-id: ADR-0052
+id: ADR-0054
 title: "El kit de desarrollo prepara los snippets y comprueba su carga"
 status: Propuesta
 date: 2026-12-18
@@ -15,7 +15,7 @@ ai_assistance:
   model: "GPT-6"
 ---
 
-# ADR-0052. El kit de desarrollo prepara los snippets y comprueba su carga
+# ADR-0054. El kit de desarrollo prepara los snippets y comprueba su carga
 
 ## Estado
 

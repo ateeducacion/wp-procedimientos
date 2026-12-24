@@ -6,7 +6,7 @@
  * Priority: 15
  *
  * @package Prc
- * @version 0.1.2
+ * @version 0.1.4
  */
 
 // phpcs:disable
@@ -6879,6 +6879,7 @@ final class ProcedureAccess {
 
 	public static function register(): void {
 		add_filter( 'map_meta_cap', array( self::class, 'map_meta_cap' ), 10, 4 );
+		add_filter( 'rest_request_before_callbacks', array( self::class, 'guard_rest_routes' ), 10, 3 );
 		add_filter( 'rest_pre_insert_prc_procedure', array( self::class, 'validate_rest_areas' ), 10, 2 );
 		add_action( 'admin_init', array( self::class, 'validate_admin_areas' ) );
 		add_filter( 'wp_insert_post_data', array( self::class, 'guard_parent' ), 10, 2 );
@@ -6986,6 +6987,29 @@ final class ProcedureAccess {
 		if ( array() !== $areas ) {
 			wp_set_object_terms( $post_id, $areas, ProcedureTaxonomies::AREA );
 		}
+	}
+
+
+
+
+
+
+
+
+
+
+
+
+
+	public static function guard_rest_routes( $response, $handler, $request ) {
+		unset( $handler );
+		if ( is_wp_error( $response ) || ! preg_match( '#^/wp/v2/prc_#i', $request->get_route() ) ) {
+			return $response;
+		}
+		if ( current_user_can( 'edit_prc_procedures' ) || self::can_manage_procedures() || self::is_manager() ) {
+			return $response;
+		}
+		return new \WP_Error( 'prc_rest_forbidden', 'Entre con una cuenta que gestione procedimientos.', array( 'status' => rest_authorization_required_code() ) );
 	}
 
 
@@ -8328,6 +8352,131 @@ final class ProcedureAccess {
 			}
 		}
 		return array_values( array_unique( $out ) );
+	}
+}
+}
+
+
+
+
+
+
+
+
+namespace Prc\Access;
+
+
+
+
+
+
+
+
+if ( ! class_exists( 'Prc\Access\SiteRest', false ) ) {
+final class SiteRest {
+
+
+
+
+
+
+	public static function register(): void {
+		add_filter( 'rest_user_query', array( self::class, 'users' ) );
+		add_filter( 'rest_request_before_callbacks', array( self::class, 'user' ), 10, 3 );
+		add_filter( 'rest_term_search_query', array( self::class, 'terms' ) );
+		add_filter( 'oembed_response_data', array( self::class, 'oembed_author' ), 10, 2 );
+	}
+
+
+
+
+
+
+
+	public static function users( $args ) {
+		if ( empty( $args['has_published_posts'] ) || ! is_array( $args['has_published_posts'] ) || self::sees_all() ) {
+			return $args;
+		}
+		$args['has_published_posts'] = self::not_ours( $args['has_published_posts'] );
+		if ( array() === $args['has_published_posts'] ) {
+
+			$args['include'] = array( 0 );
+		}
+		return $args;
+	}
+
+
+
+
+
+
+
+
+
+	public static function user( $response, $handler, $request ) {
+		unset( $handler );
+		if ( is_wp_error( $response ) || ! preg_match( '#^/wp/v2/users/(\d+)$#i', $request->get_route(), $ruta ) ) {
+			return $response;
+		}
+		$user_id = (int) $ruta[1];
+		if ( get_current_user_id() === $user_id || self::sees_all() || current_user_can( 'edit_user', $user_id ) ) {
+			return $response;
+		}
+		$types = self::not_ours( get_post_types( array( 'show_in_rest' => true ) ) );
+		if ( count_user_posts( $user_id, $types ) > 0 ) {
+			return $response;
+		}
+		return new \WP_Error( 'prc_rest_user_forbidden', 'No puede ver esta cuenta.', array( 'status' => rest_authorization_required_code() ) );
+	}
+
+
+
+
+
+
+
+	public static function terms( $args ) {
+		if ( ! self::sees_all() ) {
+			$args['taxonomy'] = self::not_ours( (array) ( $args['taxonomy'] ?? array() ) );
+			if ( array() === $args['taxonomy'] ) {
+				$args['include'] = array( 0 );
+			}
+		}
+		return $args;
+	}
+
+
+
+
+
+
+
+
+	public static function oembed_author( $data, $post ) {
+		if ( array() === self::not_ours( array( $post->post_type ) ) ) {
+			$data['author_name'] = get_bloginfo( 'name' );
+			$data['author_url']  = get_home_url();
+		}
+		return $data;
+	}
+
+
+
+
+
+
+	private static function sees_all(): bool {
+		return current_user_can( 'edit_prc_procedures' ) || ProcedureAccess::can_manage_procedures() || ProcedureAccess::is_manager() || current_user_can( 'list_users' );
+	}
+
+
+
+
+
+
+
+	private static function not_ours( array $names ): array {
+		return array_values( (array) preg_grep( '/^prc_/', $names, PREG_GREP_INVERT ) );
 	}
 }
 }
@@ -36914,6 +37063,7 @@ namespace Prc;
 
 use Prc\Access\ApplicationActions;
 use Prc\Access\ProcedureAccess;
+use Prc\Access\SiteRest;
 use Prc\Admin\ProcedureAdmin;
 use Prc\Admin\Settings;
 use Prc\Centre\CentreCatalogueSync;
@@ -37032,6 +37182,7 @@ final class App {
 		ProcedureMetaRegistration::register();
 		ApplicationMetaRegistration::register();
 		ProcedureAccess::register();
+		SiteRest::register();
 		ApplicationActions::register();
 		CentreCatalog::register();
 

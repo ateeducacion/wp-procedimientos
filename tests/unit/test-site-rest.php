@@ -148,6 +148,16 @@ class Test_Site_Rest extends WP_UnitTestCase {
 		$this->assertSame( 'Firma de noticias', $tarjeta->get_data()['author_name'] );
 	}
 
+	/** El mapa del sitio de usuarios tampoco: solo salen quienes firman lo del sitio. */
+	public function test_publishing_here_puts_nobody_in_the_user_sitemap() {
+		$autor = (int) self::factory()->user->create( array( 'role' => 'author' ) );
+		self::factory()->post->create( array( 'post_author' => $autor ) );
+
+		$mapa = wp_list_pluck( ( new WP_Sitemaps_Users() )->get_url_list( 1 ), 'loc' );
+		$this->assertContains( get_author_posts_url( $autor ), $mapa );
+		$this->assertNotContains( get_author_posts_url( $this->firma ), $mapa );
+	}
+
 	/** Lo que lo quita todo es el enganche de `register()`. */
 	public function test_registering_is_what_hides_them() {
 		remove_filter( 'rest_user_query', array( SiteRest::class, 'users' ) );

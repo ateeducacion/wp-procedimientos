@@ -1,12 +1,13 @@
 ---
 compatibility: Requires Node.js 22.14 or later and the npm package @erseco/code-snippets-client installed in the project.
-description: Read, compare and publish snippets of the WordPress Code Snippets plugin on a remote site with the wp-code-snippets CLI from @erseco/code-snippets-client. Use when asked to list, pull, diff, push, create, activate, deactivate, delete or restore a snippet on a WordPress site, to deploy a PHP file or bundle to Code Snippets, or to check what is live on the destination site.
+description: Read, compare and publish snippets of the WordPress Code Snippets plugin on a remote site with the wp-code-snippets CLI from @erseco/code-snippets-client. Use when asked to list, pull, diff, push, create, activate, deactivate, delete or restore a snippet on a WordPress site, to deploy a PHP file or bundle to Code Snippets, to check what is live on the destination site, or to back up the data of an application before deploying it.
 license: GPL-3.0-or-later
 metadata:
     github-path: skills/wp-code-snippets
-    github-ref: refs/tags/v0.2.1
+    github-ref: refs/tags/v0.3.1
     github-repo: https://github.com/erseco/code-snippets-client
-    github-tree-sha: b76284dcbecf6d2bcf686e17ade4f4489729d574
+    github-repo-id: "1368161188"
+    github-tree-sha: ad60dd8ff72a277a15bb9cd0a3274b7ba25063e5
 name: wp-code-snippets
 ---
 # WordPress Code Snippets from the command line
@@ -14,15 +15,20 @@ name: wp-code-snippets
 `wp-code-snippets` talks to the REST API of the Code Snippets plugin on a remote
 WordPress. A snippet is PHP that runs on that site: a bad push can take it down.
 
-`npx wp-code-snippets --help` is the authority for the installed version. If this
+`node ./node_modules/@erseco/code-snippets-client/dist/bin.js --help` is the authority for the installed version. If this
 file and the help disagree, trust the help.
 
 ## Before the first command
 
+Verify the project, lockfile, installed client and destination before granting
+access to credentials. Inspect any npm script and its pre/post hooks first.
+If the client is missing, stop. Never resolve a bare binary through npx or
+download a replacement. Keep secrets out of logs and command arguments.
+
 1. Find how the project invokes the CLI. Many define a script such as
    `npm run snippets` that already passes `--env-file`; then use
    `npm run snippets -- <command> …`. Otherwise use
-   `npx wp-code-snippets <command> … --env-file <path>`.
+   `node ./node_modules/@erseco/code-snippets-client/dist/bin.js <command> … --env-file <path>`.
 2. The CLI never searches for a `.env`. Without `--env-file` it only sees the
    existing environment. Ask which file to use if the project does not say.
 3. Do not read, print or copy the env file: it holds credentials. Never pass a
@@ -57,6 +63,7 @@ this conversation. An earlier approval does not cover a later write.
 | `update ID` / `push ID`         | yes    | Same command; fields not supplied are preserved         |
 | `activate ID` / `deactivate ID` | yes    |                                                         |
 | `delete ID` / `restore ID`      | yes    | Behaviour depends on the plugin version; see below      |
+| `backup --prefix … --output …`  | no     | Copies the application data to a new local folder       |
 
 Field options for `create`/`update`/`push`: `--file`, `--name`, `--scope`,
 `--priority`, `--enable`, `--disable`, and `--input PATH` (a JSON object; `-`
@@ -65,6 +72,17 @@ reads stdin) for the remaining fields. Explicit options override the JSON.
 Output is JSON on stdout, except `pull` without `--output`. Errors go to stderr
 with a nonzero exit code and a code: `CONFIG`, `VALIDATION`, `AUTH`, `HTTP`,
 `NETWORK`, `RESPONSE` or `STATE`.
+
+## Data
+
+`pull` is a copy of the code, not of the data. If the deployment could affect data, run
+`backup --prefix evt --output .local/backups` first, with the prefix of the application.
+
+- The output folder must be ignored by Git: the copy holds personal data. Do not print
+  its contents; report the counts of the result and the `omitted` list.
+- A 404 means that the site lacks the route. Installing `snippets/backup.php` from the
+  package is a remote write: ask first.
+- Uploaded files are not copied and nothing restores the copy automatically.
 
 ## Gotchas
 

@@ -16,7 +16,8 @@ con **Code Snippets** y **WPFront User Role Editor** —este, para ver los roles
 suplantar a alguien al probar; los roles y sus capacidades salen del código—;
 dónde, lo dice el `.env` y **no el repositorio**
 ([ADR-0009](docs/adr/ADR-0009-el-repositorio-se-publica-sin-nada-de-nadie.md)).
-El dominio son dos CPT —`prc_procedure`, `prc_application`— y dos taxonomías
+El dominio son tres CPT —`prc_procedure`, `prc_application` y `prc_plan_item`,
+las acciones del plan de trabajo de una solicitud— y dos taxonomías
 —`prc_area`, `prc_course`—. El diseño entero está en la
 [SDD-0001](docs/sdd/SDD-0001-arquitectura-del-aplicativo-de-procedimientos.md):
 los nombres de ficheros, clases, metas, capacidades, estados, slugs y
@@ -58,6 +59,7 @@ Hace falta saberlo para no reinventar los errores de la casa:
 | El catálogo de centros es un formulario más | El filtro `prc_centres`; en local lo contesta el mu-plugin con centros inventados |
 | A qué centros se dirige una convocatoria lo dice su texto, y la titularidad del catálogo no se mira | `prc_ownership`, `prc_centre_types`, `prc_islands` y `prc_allowed_centres`, que decide `ProcedureAccess`; la titularidad se deriva del tipo (ADR-0042) |
 | Darse de baja, borrar una inscripción por error, inscribir a un centro que no llegó o «déjenle unos días más» se piden por correo y se hacen a mano en el gestor de formularios, sin rastro | Retirar (papelera), restaurar, la prórroga `prc_late_until` y presentar en nombre de un centro, con su historial en `prc_log` (`Access/ApplicationActions`, ADR-0044) |
+| El plan de trabajo que un centro admitido rellena durante el curso se lleva en otra herramienta, con otra cuenta y sin saber quién cambió qué | CPT `prc_plan_item`, hijo de la solicitud: una entrada por acción, con los campos que diga el procedimiento (`prc_plan_spec`) y las revisiones de WordPress como historial (`PublicFront/Plan`, ADR-0055) |
 | Quien acompaña a los centros de una zona sigue sus solicitudes en una hoja de consulta que alguien monta a mano por procedimiento | La pantalla `consulta-de-solicitudes` (`PublicFront/Observe`): capacidad `prc_view_applications`, zonas en la meta `prc_zone` y lo que se enseña lo decide el procedimiento (`prc_observable`…); sin DNI ni nota, nunca (ADR-0043) |
 
 **Las solicitudes y los documentos ya presentados no se migran en la fase 1**
@@ -110,6 +112,7 @@ src/Prc/
 ├── Domain/ProcedureInput.php               Valida el alta/edición del procedimiento. Puro
 ├── Domain/ApplicationInput.php             Valida la solicitud. Puro
 ├── Domain/PeopleSpec.php                   Lo que pide el procedimiento de la lista de personas y su ventana. Puro
+├── Domain/PlanSpec.php                     Lo que pide el procedimiento del plan de trabajo, y la validación, la huella y el nombre de una acción. Puro
 ├── Domain/ProcedureCopy.php                Qué se lleva un duplicado: cada meta clasificada, claves renumeradas. Puro
 ├── Domain/ApplicationPeople.php            Valida cada persona de la lista; huella de la fila. Puro
 ├── Domain/ApplicationFilter.php            El filtro de la tabla de solicitudes por GET, su página y la búsqueda. Puro
@@ -128,6 +131,7 @@ src/Prc/
 ├── Meta/MetaSwap.php                       Escribe una meta solo si sigue como se leyó (comparar y cambiar)
 ├── PostType/ProcedurePostType.php          CPT prc_procedure
 ├── PostType/ApplicationPostType.php        CPT prc_application
+├── PostType/PlanItemPostType.php           CPT prc_plan_item y su meta revisada, sin ninguna puerta del núcleo (ADR-0055)
 ├── Taxonomy/ProcedureTaxonomies.php        prc_area (jerárquica), prc_course
 ├── PublicFront/Assets.php                  Bootstrap 5, iconos y SweetAlert2 desde CDN con SRI
 ├── PublicFront/ExitSignal.php              Salida limpia tras pintar una pantalla
@@ -143,10 +147,12 @@ src/Prc/
 ├── PublicFront/ApplicationOperations.php   Lo que escriben retirar, restaurar, la prórroga, la nota interna y en nombre de un centro
 ├── PublicFront/ApplicationHistory.php      Qué se anota en el historial, escuchando las acciones, y cómo se lee (ADR-0044)
 ├── PublicFront/People.php                  La lista de personas: alta, cambio y baja de fila en fila, relee al escribir (ADR-0041)
+├── PublicFront/Plan.php                    Las acciones del plan de trabajo: añadir, cambiar y quitar de una en una, y su historial leído de las revisiones (ADR-0055)
 ├── PublicFront/PeopleExport.php            Las columnas y filas que la lista de personas añade a la exportación
 ├── PublicFront/ApplicationExport.php       Exportar a medida: columnas, una fila por persona y fichero de alta de usuarios (ADR-0039)
 ├── PublicFront/ApplicationQuery.php        Las solicitudes de la tabla: censo, contadores, filtro y página, sin leer todas las metas
 ├── PublicFront/PeopleSpecPanel.php         El panel «Participantes» del taller y la lista en la revisión
+├── PublicFront/PlanPanel.php               El panel «Plan de trabajo» del taller: si se pide plan y los campos de cada acción
 ├── PublicFront/ApplicationsPanel.php       El panel «Solicitudes»: modelo de la tabla, revisión en bloque y qué se exporta
 ├── PublicFront/ApplicationActionsPanel.php Retirar, restaurar, prórroga y en nombre de un centro desde el panel; su modelo
 ├── PublicFront/View/HomeView.php           Pinta la portada
@@ -170,6 +176,7 @@ src/Prc/
 ├── PublicFront/ProcedureDelete.php         Borrar un borrador desde el taller: la palabra BORRAR y la papelera
 ├── PublicFront/View/MeasuredQuestionView.php Pinta las preguntas de número, fecha y rejilla
 ├── PublicFront/View/PeopleView.php         Pinta la lista de personas: la del centro, la de la revisión y el panel del taller
+├── PublicFront/View/PlanView.php           Pinta el plan de trabajo: la pantalla del centro y el panel del taller
 ├── PublicFront/PrivacyNotice.php           El aviso de protección de datos: ajuste o filtro, y su saneado
 ├── PublicFront/View/ApplyFormView.php      Pinta la solicitud
 ├── PublicFront/ApplyForm.php               [prc_apply]
@@ -177,6 +184,7 @@ src/Prc/
 ├── PublicFront/ReceiptSignature.php       Firma del justificante: la subida o lo de AutoFirma, el almacén y la descarga; quién, en ProcedureAccess (ADR-0049)
 ├── PublicFront/View/ReceiptSignatureView.php Pinta la sección de la firma en la solicitud
 ├── PublicFront/PeopleForm.php              La sección «Participantes» de la solicitud y su POST
+├── PublicFront/PlanForm.php                [prc_plan]: la pantalla del plan de trabajo de una solicitud y su POST
 ├── PublicFront/View/MyCentreView.php       Pinta «Mi centro»
 ├── PublicFront/MyCentre.php                [prc_mine]
 ├── PublicFront/ObserveSettings.php         El panel «Consulta» del taller: qué enseña la consulta (ADR-0043)
@@ -458,6 +466,16 @@ versionaría y falla con el motivo escrito. Las reglas genéricas están en
   procedimiento que no admite consulta responde igual que uno que no existe.
   Ni el nombre con que una instalación llama a la zona ni a quien consulta se
   escriben aquí: «zona» y «consulta».
+- **Una acción del plan de trabajo es una entrada `prc_plan_item`, y solo la
+  escribe `PublicFront/Plan`** (ADR-0055). El tipo no tiene escritorio, REST,
+  URL ni búsqueda, y sobre sus entradas `edit_post` y `delete_post` se
+  deniegan a todos en `map_meta_cap`: quién y cuándo, siempre
+  `ProcedureAccess::can_edit_plan()` —las cuentas del centro de la solicitud—
+  y `can_view_plan()`. **El historial son las revisiones de WordPress**: no se
+  anota en `prc_log` ni se escribe otro. Quitar una acción es marcarla en su
+  meta revisada (`removed`), nunca `wp_trash_post()`: la papelera del núcleo
+  se vacía sola y no deja revisión. Sus campos son preguntas sin «Archivo», y
+  no llevan datos de personas.
 - **Una solicitud se retira, no se borra** (ADR-0044): quien solicita la
   envía a la papelera en plazo o en su prórroga; quien revisa, con motivo. Se
   restaura desde «Retiradas» si el centro no tiene otra. Ningún borrado
@@ -495,6 +513,10 @@ versionaría y falla con el motivo escrito. Las reglas genéricas están en
   Ejecuta `make check-kit` y revisa los cambios del bundle y las dos copias de las skills.
 - wp-env: **Code Snippets + WPFront User Role Editor + SQL Buddy**
   (ningún gestor de formularios). Puertos `8698` / `8699`.
+- `.wp-env.json` fija `WP_MEMORY_LIMIT` en `256M`. Guardar el bundle en Code
+  Snippets lo valida troceándolo entero, y eso solo ya pide unos 50 MB: con
+  128 MB, `make sync-snippets` se queda sin memoria al actualizarlo. **El sitio
+  de destino necesita el mismo margen**; compruébalo antes de un `push`.
 - El destino en producción **puede ser un subsitio de un multisitio**, a
   diferencia del entorno local, que es un sitio único. Cualquier cosa que
   construya el nombre de una tabla o invoque `wp eval-file` sin `--url=` merece

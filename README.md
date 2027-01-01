@@ -150,9 +150,10 @@ Páginas de WordPress con un shortcode cada una, pintadas enteras por código
 | `/procedimientos/` | Público | Listado por curso: abiertos, en subsanación, próximos, cerrados y resueltos; filtro por ámbito |
 | `/procedimiento/<slug>/` | Público | La ficha: descripción, fechas, estado, contacto, enlaces; botón «Solicitar», «Mi solicitud» o «Gestionar» según quién mira, y el motivo cuando quien ha entrado no puede solicitar |
 | `/gestion-de-procedimientos/` | `prc_manager` | «Gestión de procedimientos»: los del ámbito por curso, con estado y número de solicitudes |
-| `/editar-procedimiento/` | `prc_manager` | El taller: paneles **Datos**, **Campos adicionales**, **Participantes**, **Entregas**, **Enlaces**, **Solicitudes** y **Publicación** |
+| `/editar-procedimiento/` | `prc_manager` | El taller: paneles **Datos**, **Campos adicionales**, **Participantes**, **Plan de trabajo**, **Entregas**, **Enlaces**, **Solicitudes** y **Publicación** |
 | `/solicitud/` | `prc_school_head` | El formulario de solicitud del centro, o la solicitud presentada con su estado y la nota de revisión |
 | `/mi-centro/` | `prc_school_head` | «Solicitudes de mi centro» (para el profesorado, «Mis solicitudes») |
+| `/plan-de-trabajo/` | `prc_school_head` | El plan de trabajo de una solicitud, donde el procedimiento lo pide: la lista de acciones, añadir, editar y quitar, y el historial de cada una. Quien revisa lo lee |
 
 ## Requisitos
 

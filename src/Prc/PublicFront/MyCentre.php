@@ -315,6 +315,8 @@ final class MyCentre {
 			// está en la tabla: está al final de la solicitud, con su
 			// confirmación, lejos de «Ver la solicitud».
 			'late'         => ApplicationActions::late_notice( (int) $application->ID ),
+			// El plan de trabajo, donde el procedimiento lo pide (ADR-0055).
+			'plan_url'     => PlanForm::link( (int) $application->ID ),
 		);
 	}
 

@@ -49,7 +49,9 @@ finalizado» y «cerrada con el plazo abierto». La cifra medida está en
 
 Este diseño baja el dominio a WordPress nativo, con el mismo esqueleto que el
 aplicativo de eventos ([ADR-0010](../adr/ADR-0010-se-parte-del-esqueleto-del-aplicativo-de-eventos.md)):
-dos tipos de contenido (`prc_procedure`, `prc_application`), dos taxonomías
+dos tipos de contenido (`prc_procedure`, `prc_application`) —más un tercero
+para las acciones del plan de trabajo, `prc_plan_item`
+([ADR-0055](../adr/ADR-0055-el-plan-de-trabajo-es-una-entrada-por-accion-con-sus-revisiones.md))—, dos taxonomías
 (`prc_area`, `prc_course`), un estado **derivado de las fechas**, un único
 guardián de permisos acotado por ámbito y por centro, y cinco pantallas
 pintadas enteras por código versionado y con tests. Todo se empaqueta con
@@ -347,6 +349,7 @@ confirmaciones, con degradación a `confirm()` y a formulario sin JavaScript).
 | `editor` | `editar-procedimiento` | `[prc_editor]` | `prc_manage_procedures` | El taller del procedimiento, una pantalla con paneles: **Datos** (título, descripción, ámbito, curso, dirigido a, fechas, contacto, compromisos, coordinación), **Preguntas** (constructor), **Enlaces** (resolución, listados), **Solicitudes** (tabla con centro, código, fecha, cargo, coordinación, estado de revisión y lo que le falta a una incompleta, de 50 en 50, con contadores por estado y filtro por GET —estado, isla, zona, incompletas y búsqueda por centro, código o persona—; acciones admitir / subsanar / excluir con nota, una a una o en bloque; exportar a medida, todas o las del filtro, en CSV o como fichero de alta de usuarios, ADR-0039), **Publicación** (publicar, devolver a borrador, cerrar solicitudes, histórico), **Acceso de consulta** (si admite la consulta por zona y qué enseña; solo administración, ADR-0043) |
 | `apply` | `solicitud` | `[prc_apply]` | `prc_apply` | Formulario de solicitud del centro para `?procedimiento=ID`, o la solicitud presentada con su estado y la nota de revisión |
 | `mine` | `mi-centro` | `[prc_mine]` | `prc_apply` | Las solicitudes del centro: procedimiento, fecha, estado del procedimiento, estado de revisión |
+| `plan` | `plan-de-trabajo` | `[prc_plan]` | El centro de la solicitud; quien revisa, solo lectura | El plan de trabajo de `?solicitud=ID`, donde el procedimiento lo pide: la lista de acciones y un formulario para añadir o editar una, con su historial ([ADR-0055](../adr/ADR-0055-el-plan-de-trabajo-es-una-entrada-por-accion-con-sus-revisiones.md)) |
 | `observe` | `consulta-de-solicitudes` | `[prc_observe]` | `prc_view_applications` o quien gestiona | Consulta de solo lectura: los procedimientos observables con solicitudes de sus zonas y, en cada uno, la tabla acotada a sus centros, con filtro, páginas y, si el procedimiento lo deja, documentos y CSV. Sin DNI ni nota (ADR-0043) |
 | `help` | `ayuda` | `[prc_help]` | Público | La ayuda: «Cómo presentar una solicitud» (`?guia=solicitar`, por defecto), «Cómo dar de alta un procedimiento» (`?guia=gestionar`) y «Preguntas frecuentes» (`?guia=preguntas`), con índice y un ancla estable por apartado; la ayuda técnica sale de la clave `help_contact` de `prc_chrome` (ADR-0045) |
 

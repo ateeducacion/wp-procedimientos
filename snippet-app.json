@@ -52,7 +52,8 @@
 		],
 		"post_types": [
 			"prc_procedure",
-			"prc_application"
+			"prc_application",
+			"prc_plan_item"
 		],
 		"taxonomies": [
 			"prc_area",
@@ -67,6 +68,7 @@
 			"prc_editor",
 			"prc_apply",
 			"prc_mine",
+			"prc_plan",
 			"prc_observe",
 			"prc_help"
 		]

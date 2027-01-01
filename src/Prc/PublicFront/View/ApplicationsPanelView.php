@@ -489,6 +489,9 @@ final class ApplicationsPanelView {
 				<?php endif; ?>
 			</dl>
 			<?php echo PeopleView::review( (array) ( $m['people'][ $id ] ?? array() ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- construido escapado. ?>
+			<?php if ( '' !== (string) ( $m['plans'][ $id ] ?? '' ) ) : ?>
+				<p><a href="<?php echo esc_url( (string) $m['plans'][ $id ] ); ?>">Ver el plan de trabajo</a></p>
+			<?php endif; ?>
 			<form class="prc-form prc-form--taller prc-revision__form" method="post" action="<?php echo esc_url( '#' . Shell::NOTICE_ANCHOR ); ?>">
 				<?php wp_nonce_field( ProcedureEditor::nonce_action( $op, $id ), ProcedureEditor::nonce_name( $op, $id ), false ); ?>
 				<input type="hidden" name="<?php echo esc_attr( ProcedureEditor::FIELD_DO ); ?>" value="<?php echo esc_attr( $op ); ?>" />

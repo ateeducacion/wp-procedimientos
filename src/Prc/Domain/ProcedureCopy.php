@@ -79,6 +79,8 @@ final class ProcedureCopy {
 			ProcedureMetaKeys::CUSTOM_CSS           => self::COPY,
 			// Pedir la firma es del procedimiento, no de una convocatoria (ADR-0049).
 			ProcedureMetaKeys::SIGNATURE_REQUIRED   => self::COPY,
+			// Los campos del plan de trabajo son del procedimiento; sus acciones, de cada solicitud (ADR-0055).
+			ProcedureMetaKeys::PLAN_SPEC            => self::COPY,
 			// Claves nuevas desde el principio, y sin fechas.
 			ProcedureMetaKeys::QUESTIONS            => self::TRANSFORM,
 			ProcedureMetaKeys::QUESTIONS_SEQ        => self::TRANSFORM,

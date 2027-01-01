@@ -1,0 +1,292 @@
+---
+id: ADR-0055
+title: "El plan de trabajo es una entrada por acción, y su historial son las revisiones de WordPress"
+status: Propuesta
+date: 2027-01-01
+related:
+  issues: []
+  prs: []
+  sdds: [SDD-0001]
+  adrs: [ADR-0007, ADR-0018, ADR-0019, ADR-0041, ADR-0044, ADR-0051]
+supersedes: []
+superseded_by: []
+ai_assistance:
+  tool: "Claude Code"
+  model: "claude-fable-5-2"
+---
+
+# ADR-0055: El plan de trabajo es una entrada por acción, y su historial son las revisiones de WordPress
+
+## Estado
+
+Propuesta
+
+Matiza la ADR-0041 y la ADR-0018: no las sustituye. La lista de personas sigue
+siendo una meta de la solicitud; lo que cambia es que el dominio pasa de dos
+tipos de contenido a tres.
+
+## Contexto
+
+Hay procedimientos que no terminan al presentar la solicitud. El centro
+admitido tiene que entregar después un **plan de trabajo**: una lista de
+acciones —qué va a hacer, con quién, cuándo— que rellena durante el curso,
+corrige varias veces y completa al final con lo que de verdad hizo. Hoy eso se
+lleva fuera del aplicativo, en una herramienta distinta por procedimiento, con
+otra cuenta y otra manera de entrar.
+
+Tres hechos condicionan cómo guardarlo:
+
+- **El tamaño.** Está medido sobre un curso completo de un procedimiento de
+  este tipo: unas treinta acciones por centro de media, planes de hasta
+  trescientas y del orden de veinte mil acciones en total. El material de la
+  medición no se versiona.
+- **Quién escribe.** No es una persona por centro: son varias, cada una con su
+  parte, y a menudo a la vez en las últimas semanas del plazo.
+- **Hay que saber quién tocó qué.** Es la condición con la que se aceptó que
+  varias cuentas escriban el mismo plan: cada cambio, con su autor y su fecha.
+
+El aplicativo ya tiene una pieza parecida, la lista de personas
+(ADR-0041), que se guarda en una meta de la solicitud y anota sus cambios en
+el historial de la solicitud (`prc_log`), que tiene un tope de 500 entradas
+(`src/Prc/PublicFront/ApplicationLog.php`, `MAX`).
+
+## Problema
+
+¿Dónde se guardan las acciones del plan de trabajo de una solicitud, y de
+dónde sale su historial, para que varias cuentas de un centro las escriban a
+la vez sin pisarse y quede dicho quién cambió cada una?
+
+## Factores de decisión
+
+- El historial tiene que ser completo: no puede perder los primeros cambios
+  de un plan que se corrige durante meses.
+- Dos personas que añaden una acción a la vez no pueden perder ninguna de las
+  dos.
+- Lo menos posible que escribir y que mantener: si WordPress ya lo hace, se
+  usa.
+- Un solo guardián (`Access/ProcedureAccess`), y ninguna puerta abierta que
+  no se haya cerrado a propósito.
+- Las solicitudes se leen a cientos en el panel de «Solicitudes»: lo que se
+  añada no puede encarecer esa lectura.
+
+## Alternativas consideradas
+
+### Opción 1: una meta de la solicitud con todo el plan
+
+Lo mismo que `prc_people`: un array, escrito de fila en fila con
+`Meta/MetaSwap`.
+
+- **Pro:** ninguna pieza nueva; hereda el guardián de la solicitud.
+- **Contra:** un plan de trescientas acciones con una decena de campos son
+  cientos de kilobytes en una meta que se reescribe entera en cada cambio y
+  que viaja en la caché de metas cada vez que se lee la solicitud, también en
+  la tabla del panel.
+- **Contra:** comparar y cambiar sobre una meta tan grande, con varias
+  cuentas escribiendo, es un reintento detrás de otro.
+- **Contra:** el historial iría a `prc_log`, que se queda sin sitio: un plan
+  con más de 500 cambios perdería los primeros.
+
+### Opción 2: una meta de la solicitud por acción
+
+Una clave repetida, o una clave por fila.
+
+- **Pro:** dos altas son dos `INSERT`; no se pisan.
+- **Contra:** siguen en la caché de metas de la solicitud: leer una solicitud
+  trae su plan entero.
+- **Contra:** el historial sigue sin resolver. Habría que escribir uno propio,
+  con su almacén, su tope y su lectura.
+
+### Opción 3: una tabla propia
+
+- **Pro:** la forma exacta de los datos, con sus índices.
+- **Contra:** crear y migrar una tabla desde un Code Snippet, sin activación
+  de plugin y quizá en un subsitio de un multisitio; la copia de datos del
+  sitio de destino tampoco la conocería. Y el historial, otra tabla.
+
+### Opción 4: una entrada por plan, con sus revisiones
+
+Un tipo de contenido con una entrada por solicitud y todo el plan dentro.
+
+- **Pro:** las revisiones de WordPress dan el historial.
+- **Contra:** cada revisión es una copia del plan entero: trescientas acciones
+  por cada coma corregida. Y dos cuentas que guardan a la vez se pisan, que es
+  lo que había que evitar.
+
+### Opción 5: una entrada por acción, con sus revisiones (elegida)
+
+Un tipo de contenido, `prc_plan_item`, hijo de la solicitud. Cada acción es
+una entrada y cada guardado deja una revisión.
+
+- **Pro:** el historial no se escribe: lo escribe WordPress, con autor y
+  fecha, y no tiene tope.
+- **Pro:** dos altas a la vez son dos entradas.
+- **Pro:** el plan no se carga al leer la solicitud.
+- **Contra:** es la opción 2 de la ADR-0041, que se rechazó para las personas:
+  un tipo de contenido más que guardar por `map_meta_cap`, REST y escritorio,
+  y miles de entradas en `wp_posts`. Se contesta abajo.
+
+## Decisión
+
+### Por qué aquí sí, y en la ADR-0041 no
+
+La ADR-0041 descartó un tipo de contenido por persona con cuatro razones. Con
+las acciones, tres no valen y la cuarta se paga:
+
+| Razón de la ADR-0041 | En las acciones |
+|---|---|
+| El DNI de cada persona repartido en `wp_postmeta` | Una acción no lleva datos de personas: sus campos son preguntas sin el tipo «Archivo» |
+| Hasta 200 entradas por solicitud, para una lista de pocos kilobytes | La lista de personas cabe en una meta; un plan de trescientas acciones, no |
+| La revisión y la exportación pasan de leer una meta a una consulta | El plan tiene pantalla propia; la tabla de solicitudes no lo lee |
+| Un tipo más que guardar | Se paga: se registra sin ninguna puerta y se deniega todo lo demás |
+
+Y hay una razón que entonces no existía: el historial de personas cabía en
+`prc_log`; el de un plan, no.
+
+### El tipo de contenido
+
+`PostType/PlanItemPostType` registra `prc_plan_item` sin pantalla de
+escritorio, sin REST, sin URL, sin búsqueda y sin `query_var`, con un
+`capability_type` propio que **ningún rol tiene**. Soporta `title` y
+`revisions`, y nada más. `post_parent` es la solicitud.
+
+Lo que guarda va en **una sola meta**, `prc_plan_row`, con tres cosas: el
+grupo, las respuestas y si se quitó. Se registra con `revisions_enabled`, que
+copia la meta a cada revisión (`register_meta()`, argumento añadido en
+WordPress 6.4, `wp-includes/meta.php`). El título de la entrada es la primera
+respuesta con texto, para que la lista tenga cómo llamarla.
+
+`wp_prc_plan_item_revisions_to_keep` devuelve `-1`: se guardan todas. Ese
+filtro se aplica después de `WP_POST_REVISIONS` y de `wp_revisions_to_keep`
+(`wp-includes/revision.php`), así que el historial no depende de cuántas
+revisiones guarde el sitio de destino, ni de que las tenga apagadas. Lo
+comprueba `test_history_does_not_depend_on_the_revisions_of_the_site`
+(`tests/unit/test-plan-items.php`).
+
+### Qué pide el procedimiento
+
+`prc_plan_spec`, en el procedimiento: si pide plan y los campos de cada
+acción. Los campos son preguntas (`Domain/ProcedureQuestions`, ADR-0019) sin
+el tipo «Archivo», con su propio contador de claves. Se editan en una pestaña
+nueva del taller, «Plan de trabajo», con el mismo editor de «Campos
+adicionales» y sus mismas reglas (ADR-0051): de un campo que alguna acción
+contestó no se cambia el tipo ni se quita.
+
+Un duplicado del procedimiento se lleva el plan
+(`Domain/ProcedureCopy::policy()`): es lo que se quiere al preparar el curso
+siguiente.
+
+**Los grupos son los de «Participantes».** Si el procedimiento los tiene,
+cada acción va en uno. Es un acoplamiento a propósito: en los procedimientos
+que piden plan, las acciones se reparten por las mismas líneas que las
+personas, y dos listas de grupos que mantener iguales a mano es peor.
+
+### Quién y cuándo
+
+Lo decide `ProcedureAccess`, y pasa por `map_meta_cap`:
+
+- **Escribe** (`prc_edit_plan`, `can_edit_plan()`) cualquier cuenta del centro
+  de la solicitud, con la solicitud presentada y no excluida, y el
+  procedimiento publicado y no histórico.
+- **Lee** (`can_view_plan()`) el centro y quien revisa el procedimiento. Quien
+  revisa no escribe: el plan es del centro.
+- Sobre una entrada `prc_plan_item`, `edit_post` y `delete_post` se deniegan
+  **a todos**, administración incluida; `read_post` se resuelve con
+  `can_view_plan()` sobre su solicitud. La única que escribe es
+  `PublicFront/Plan`, que pregunta antes por `prc_edit_plan`.
+
+Todavía no hay ventana de fechas propia: se escribe mientras el procedimiento
+no sea histórico. La ventana, la memoria final y «presentar el plan» son de
+un PR posterior.
+
+### Escribir, y dos cuentas a la vez
+
+Tres operaciones sobre **una** acción: añadir, cambiar y quitar. Cambiar y
+quitar llevan la huella de la fila tal como se pintó
+(`Domain/PlanSpec::fingerprint()`); si no coincide con la guardada, no se
+escribe y se avisa, igual que en la lista de personas.
+
+Comprobar la huella y escribir **no es atómico**. Si dos guardados de la
+misma acción pasan la comprobación a la vez, gana el último. La diferencia
+con la opción 1 es que el otro no se pierde: queda como revisión, con su
+autor. El código lo deja marcado con su salida (un `UPDATE` condicionado a
+`post_modified_gmt`) por si se mide que ocurre.
+
+Un plan tiene un máximo de 300 acciones (`PlanSpec::MAX_ITEMS`), el mayor
+de los medidos.
+
+### Quitar no es la papelera
+
+Quitar una acción es marcarla (`removed`) dentro de la meta revisada. La
+entrada sigue publicada y deja de salir en la lista.
+
+No se usa la papelera del núcleo por dos razones: `wp_scheduled_delete()` la
+vacía sola a los `EMPTY_TRASH_DAYS` días, treinta por defecto
+(`wp-includes/functions.php`), y con ella se irían la acción y su historial;
+y enviar a la papelera no deja revisión, así que no quedaría dicho quién la
+quitó. La ADR-0007 pide que borrar sea reversible y no definitivo; esto lo
+cumple sin depender de un plazo que fija el sitio de destino.
+
+Al borrar para siempre una solicitud —que solo hace administración
+(ADR-0044)— sus acciones y sus revisiones se borran con ella
+(`Plan::on_delete()`).
+
+### El historial
+
+`Plan::history()` recorre las revisiones de una acción y dice de cada una
+quién, cuándo y qué: la primera es el alta; de las demás, qué campos cambian
+respecto de la anterior, o que se quitó. Se pinta debajo del formulario de la
+acción que se edita.
+
+No se anota en `prc_log` ni pasa por `ApplicationHistory`: son historiales de
+cosas distintas, y el de la solicitud tiene tope. `Plan` emite
+`prc_plan_changed` después de escribir, para lo que venga (avisos, consulta).
+
+### La pantalla
+
+Página propia, `plan-de-trabajo` (`[prc_plan]`, `PublicFront/PlanForm`), a la
+que se llega desde «Solicitudes de mi centro». No va dentro de la solicitud
+porque un plan son decenas de acciones y se rellena con el plazo de solicitud
+ya cerrado.
+
+La pantalla es la lista de acciones y **un** formulario: el de añadir o, al
+pulsar «Editar», el de esa acción. Es uno solo para reutilizar los controles
+de las preguntas de la solicitud, cuyos `id` salen de la clave del campo.
+
+## Consecuencias
+
+### Positivas
+
+- El historial no es código del aplicativo, y no tiene tope.
+- Dos cuentas que añaden a la vez no se pisan.
+- Leer una solicitud no trae su plan.
+- El editor de campos del taller y los controles de la solicitud se
+  reutilizan: el plan no trae tipos de pregunta ni validación propios.
+
+### Negativas
+
+- **Un tercer tipo de contenido**, con lo que eso obliga a vigilar: cualquier
+  plugin que recorra tipos de contenido lo encuentra. Se registra cerrado y
+  sus capacidades se deniegan, pero es una puerta más que comprobar en cada
+  cambio del guardián.
+- **Volumen en `wp_posts`.** Un procedimiento grande son unas veinte mil
+  entradas más sus revisiones, varias por acción. No está medido en el
+  aplicativo nuevo; hay que medirlo con datos inventados antes de abrirlo.
+- **Dos cambios simultáneos a la misma acción**: gana el último, y el otro
+  solo queda en las revisiones.
+- **El panel del taller lee todas las acciones del procedimiento** para saber
+  qué campos están contestados. Es una lectura de miles de entradas al abrir
+  una pestaña que se usa poco; está marcado en el código.
+- **La copia de datos del sitio de destino no conoce este tipo.** Hay que
+  añadirlo antes de desplegar algo que lo use.
+- **Una acción quitada no se restaura desde ninguna pantalla.** Está guardada,
+  pero recuperarla hoy es volver a escribirla.
+- **Los grupos dependen de «Participantes»**: quitar allí un grupo con
+  acciones no está impedido.
+- **Requiere WordPress 6.4** o posterior, por las revisiones de metas.
+
+### Neutras
+
+- Las acciones no se migran de ningún sitio en este PR. El importador es un
+  PR aparte.
+- Quien coordina sin ser equipo directivo todavía no entra: el acceso por
+  lista de personas es el PR siguiente.

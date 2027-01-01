@@ -208,6 +208,13 @@ final class ProcedureMetaKeys {
 	 */
 	public const SIGNATURE_REQUIRED = 'prc_signature_required';
 
+	/**
+	 * Lo que el procedimiento pide en el plan de trabajo de cada solicitud
+	 * ({@see \Prc\Domain\PlanSpec}): si lo pide y los campos de cada acción
+	 * (ADR-0055). Sin ella, la solicitud no tiene plan.
+	 */
+	public const PLAN_SPEC = 'prc_plan_spec';
+
 	public const STATE_DRAFT     = 'draft';
 	public const STATE_ARCHIVED  = 'archived';
 	public const STATE_RESOLVED  = 'resolved';
@@ -274,6 +281,7 @@ final class ProcedureMetaKeys {
 			self::OBSERVER_EXPORT,
 			self::OBSERVER_NOTIFY,
 			self::SIGNATURE_REQUIRED,
+			self::PLAN_SPEC,
 		);
 	}
 

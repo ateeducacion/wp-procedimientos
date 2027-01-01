@@ -11,6 +11,7 @@ use Prc\Access\ObserverScope;
 use Prc\Access\ProcedureAccess;
 use Prc\Domain\CentreEligibility;
 use Prc\Domain\PeopleSpec;
+use Prc\Domain\PlanSpec;
 use Prc\Domain\ProcedureInput;
 use Prc\Domain\ProcedureQuestions;
 use Prc\PostType\ProcedurePostType;
@@ -153,6 +154,10 @@ final class ProcedureMetaRegistration {
 			ProcedureMetaKeys::PEOPLE_SPEC          => array(
 				'type'     => 'array',
 				'sanitize' => array( self::class, 'sanitize_people_spec' ),
+			),
+			ProcedureMetaKeys::PLAN_SPEC            => array(
+				'type'     => 'array',
+				'sanitize' => array( self::class, 'sanitize_plan_spec' ),
 			),
 			ProcedureMetaKeys::OBSERVABLE           => array(
 				'type'     => 'boolean',
@@ -503,6 +508,18 @@ final class ProcedureMetaRegistration {
 				$spec[ $lista ][ $i ]['label'] = sanitize_text_field( (string) $item['label'] );
 			}
 		}
+		return $spec;
+	}
+
+	/**
+	 * Store the work plan specification normalised, with its texts cleaned.
+	 *
+	 * @param mixed $value Raw value.
+	 * @return array<string, mixed>
+	 */
+	public static function sanitize_plan_spec( $value ): array {
+		$spec           = PlanSpec::sanitize( $value );
+		$spec['fields'] = self::sanitize_questions( $spec['fields'] );
 		return $spec;
 	}
 }

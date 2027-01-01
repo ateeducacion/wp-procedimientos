@@ -227,22 +227,39 @@ final class MyCentreView {
 				<td class="prc-celda" data-rotulo="Coordinador/a"><?php echo self::value( (string) $fila['coordinator'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- ya escapado. ?></td>
 			<?php endif; ?>
 			<td class="prc-celda" data-rotulo="Opciones"><?php echo self::value( implode( '<br>', $opciones ), false ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- ya escapado. ?></td>
-			<td class="prc-celda prc-celda--revision" data-rotulo="Revisión">
-				<span class="<?php echo esc_attr( Assets::state_class( (string) $fila['review'] ) ); ?>"><?php echo esc_html( (string) $fila['review_label'] ); ?></span>
-				<?php if ( '' !== (string) $fila['note'] ) : ?>
-					<span class="prc-nota-revision"><?php echo esc_html( (string) $fila['note'] ); ?></span>
-				<?php endif; ?>
-				<?php if ( '' !== (string) $fila['url'] ) : ?>
-					<a class="prc-ver-solicitud" href="<?php echo esc_url( (string) $fila['url'] ); ?>">Ver la solicitud</a>
-				<?php endif; ?>
-				<?php if ( '' !== (string) ( $fila['late'] ?? '' ) ) : ?>
-					<span class="prc-nota-revision"><?php echo esc_html( (string) $fila['late'] ); ?></span>
-				<?php endif; ?>
-			</td>
+			<?php echo self::review_cell( $fila ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- construido escapado. ?>
 			<?php echo $personas ? self::people_cell( $fila ) : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- ya escapado. ?>
 		</tr>
 		<?php
 		return (string) ob_get_clean();
+	}
+
+	/**
+	 * The «Revisión» cell of one application: its review state and note, where
+	 * it goes on —the application itself and, when its procedure asks for one,
+	 * its work plan (ADR-0055)— and its extension, if it has one.
+	 *
+	 * @param array<string, mixed> $fila One entry of the model rows.
+	 * @return string
+	 */
+	private static function review_cell( array $fila ): string {
+		$out = '<td class="prc-celda prc-celda--revision" data-rotulo="Revisión">'
+			. '<span class="' . esc_attr( Assets::state_class( (string) $fila['review'] ) ) . '">' . esc_html( (string) $fila['review_label'] ) . '</span> ';
+		if ( '' !== (string) $fila['note'] ) {
+			$out .= '<span class="prc-nota-revision">' . esc_html( (string) $fila['note'] ) . '</span> ';
+		}
+		foreach ( array(
+			'url'      => 'Ver la solicitud',
+			'plan_url' => 'Plan de trabajo',
+		) as $clave => $rotulo ) {
+			if ( '' !== (string) ( $fila[ $clave ] ?? '' ) ) {
+				$out .= '<a class="prc-ver-solicitud" href="' . esc_url( (string) $fila[ $clave ] ) . '">' . esc_html( $rotulo ) . '</a> ';
+			}
+		}
+		if ( '' !== (string) ( $fila['late'] ?? '' ) ) {
+			$out .= '<span class="prc-nota-revision">' . esc_html( (string) $fila['late'] ) . '</span>';
+		}
+		return $out . '</td>';
 	}
 
 	/**

@@ -42,6 +42,7 @@ final class Shell {
 		'editor'    => 'editar-procedimiento',
 		'apply'     => 'solicitud',
 		'mine'      => 'mi-centro',
+		'plan'      => 'plan-de-trabajo',
 		'observe'   => 'consulta-de-solicitudes',
 		'help'      => 'ayuda',
 	);
@@ -62,6 +63,7 @@ final class Shell {
 		'editor'    => 'prc_editor',
 		'apply'     => 'prc_apply',
 		'mine'      => 'prc_mine',
+		'plan'      => 'prc_plan',
 		'observe'   => 'prc_observe',
 		'help'      => 'prc_help',
 	);

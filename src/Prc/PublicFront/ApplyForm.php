@@ -301,7 +301,7 @@ final class ApplyForm {
 	 * @param array<string, mixed> $raw Raw answers.
 	 * @return array<string, mixed>
 	 */
-	private static function clean_answers( array $raw ): array {
+	public static function clean_answers( array $raw ): array {
 		$out = array();
 		foreach ( $raw as $key => $valor ) {
 			if ( is_array( $valor ) ) {

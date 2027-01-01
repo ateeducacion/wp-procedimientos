@@ -13,6 +13,7 @@ use Prc\Access\ProcedureAccess;
 use Prc\Domain\CentreCatalog;
 use Prc\Domain\PeopleSpec;
 use Prc\Domain\ProcedureQuestions;
+use Prc\Domain\QuestionChanges;
 use Prc\Domain\QuestionGrid;
 use Prc\Domain\QuestionPoints;
 use Prc\Meta\ApplicationMetaKeys;
@@ -286,23 +287,11 @@ final class Applications {
 	 * @return array<string, array<string, bool>> Question key => option text or row key => true.
 	 */
 	public static function used_values( int $procedure_id ): array {
-		$tipos = array_column( self::questions( $procedure_id ), 'type', 'key' );
-		$out   = array();
+		$respuestas = array();
 		foreach ( self::for_procedure( $procedure_id ) as $solicitud ) {
-			foreach ( (array) self::meta( (int) $solicitud->ID )[ ApplicationMetaKeys::ANSWERS ] as $clave => $respuesta ) {
-				$tipo   = (string) ( $tipos[ (string) $clave ] ?? '' );
-				$dichas = array_filter( (array) $respuesta, array( ProcedureQuestions::class, 'is_answer' ) );
-				if ( ProcedureQuestions::TYPE_GRID === $tipo ) {
-					$dichas = array_keys( $dichas );
-				} elseif ( ! ProcedureQuestions::has_choices( $tipo ) ) {
-					continue;
-				}
-				foreach ( $dichas as $valor ) {
-					$out[ (string) $clave ][ (string) $valor ] = true;
-				}
-			}
+			$respuestas[] = (array) self::meta( (int) $solicitud->ID )[ ApplicationMetaKeys::ANSWERS ];
 		}
-		return $out;
+		return QuestionChanges::used( self::questions( $procedure_id ), $respuestas );
 	}
 
 	/**

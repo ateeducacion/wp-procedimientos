@@ -75,6 +75,7 @@ final class ProcedureEditor {
 	public const PANEL_APPLICATIONS = 'solicitudes';
 	public const PANEL_PUBLISH      = 'publicacion';
 	public const PANEL_PEOPLE       = 'personas';
+	public const PANEL_PLAN         = 'plan';
 	public const PANEL_ADVANCED     = 'avanzado';
 
 	/**
@@ -205,6 +206,8 @@ final class ProcedureEditor {
 		self::OP_MOVE_QUESTION,
 		self::OP_CUSTOM_CODE,
 		self::OP_PEOPLE_SPEC,
+		PlanPanel::OP,
+		PlanPanel::OP_MOVE,
 		self::OP_OBSERVE,
 		self::OP_CENTRES,
 		AdvancedPanel::OP_SIGNATURE,
@@ -250,6 +253,8 @@ final class ProcedureEditor {
 		'ordenadas'    => 'Orden de los campos guardado.',
 		'codigo'       => 'Código adicional guardado.',
 		'personas'     => 'Lista de participantes guardada.',
+		'plan'         => 'Plan de trabajo guardado.',
+		'plan-orden'   => 'Orden de los campos del plan guardado.',
 		'consulta'     => 'Consulta de solicitudes guardada.',
 		'centros'      => 'Guardado qué centros pueden solicitar.',
 		'firma'        => 'Firma electrónica guardada.',
@@ -328,6 +333,7 @@ final class ProcedureEditor {
 			self::PANEL_DATA         => 'Datos',
 			self::PANEL_QUESTIONS    => 'Campos adicionales',
 			self::PANEL_PEOPLE       => 'Participantes',
+			self::PANEL_PLAN         => 'Plan de trabajo',
 			self::PANEL_PUBLISH      => 'Publicación',
 			self::PANEL_ADVANCED     => 'Avanzado',
 			self::PANEL_APPLICATIONS => 'Solicitudes',
@@ -464,9 +470,11 @@ final class ProcedureEditor {
 			Shell::leave( self::url( $procedure_id, self::PANEL_ADVANCED, array( self::ARG_NOTICE => 'codigo' ) ) );
 			return;
 		}
-		// Las que no tocan los términos ni el estado: personas (ADR-0041), consulta (ADR-0043) y firma (ADR-0049).
+		// Las que no tocan los términos ni el estado: personas (ADR-0041), plan (ADR-0055), consulta (ADR-0043) y firma (ADR-0049).
 		$sueltas = array(
 			self::OP_PEOPLE_SPEC        => array( self::class, 'save_people_spec' ),
+			PlanPanel::OP               => array( self::class, 'save_plan' ),
+			PlanPanel::OP_MOVE          => array( PlanPanel::class, 'move' ),
 			self::OP_OBSERVE            => array( self::class, 'save_observe' ),
 			AdvancedPanel::OP_SIGNATURE => array( AdvancedPanel::class, 'save_signature' ),
 		);
@@ -835,6 +843,40 @@ final class ProcedureEditor {
 	 * @return void
 	 */
 	private static function save_questions( int $procedure_id ): void {
+		$antes  = Applications::questions( $procedure_id );
+		$crudas = self::posted_questions( $antes );
+
+		self::$rejected = QuestionChanges::input_errors( $crudas, $antes );
+		if ( '' !== self::$rejected ) {
+			return;
+		}
+		$seq       = self::question_seq( $procedure_id, $antes );
+		$questions = ProcedureQuestions::sanitize( $crudas, $seq );
+		foreach ( $questions as $question ) {
+			if ( ProcedureQuestions::is_delivery( $question ) && ! ProcedureQuestions::valid_delivery( $question ) ) {
+				self::$rejected = 'Cada entrega con plazo propio necesita fechas válidas de apertura y cierre, en ese orden. No se han guardado los campos.';
+				return;
+			}
+		}
+		self::$rejected = QuestionChanges::refusal( $antes, $questions, Applications::answered_keys( $procedure_id ), Applications::used_values( $procedure_id ), '' !== self::field( self::FIELD_Q_POINTS_OK ) );
+		if ( '' !== self::$rejected ) {
+			return;
+		}
+		update_post_meta( $procedure_id, ProcedureMetaKeys::QUESTIONS_SEQ, $seq );
+		update_post_meta( $procedure_id, ProcedureMetaKeys::QUESTIONS, wp_slash( $questions ) );
+		Shell::leave( self::url( $procedure_id, self::PANEL_QUESTIONS, array( self::ARG_NOTICE => 'preguntas' ) ) );
+	}
+
+	/**
+	 * The question rows the editor of fields sent, before normalising them.
+	 *
+	 * Es el mismo editor en «Campos adicionales» y en «Plan de trabajo»: las
+	 * filas de una rejilla se emparejan con las guardadas de `$antes`.
+	 *
+	 * @param array<int, array<string, mixed>> $antes Questions stored now.
+	 * @return array<int, array<string, mixed>>
+	 */
+	private static function posted_questions( array $antes ): array {
 		// phpcs:disable WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- el nonce lo comprobó handle(); son listas y cada elemento se sanea en el bucle de abajo.
 		$claves     = (array) wp_unslash( $_POST[ self::FIELD_Q . 'key' ] ?? array() );
 		$rotulos    = (array) wp_unslash( $_POST[ self::FIELD_Q . 'label' ] ?? array() );
@@ -853,7 +895,6 @@ final class ProcedureEditor {
 		// «Quitar esta pregunta» es lo mismo que dejar el rótulo en blanco.
 		$rotulos = array_replace( $rotulos, array_fill_keys( array_keys( array_filter( $quitadas ) ), '' ) );
 
-		$antes   = Applications::questions( $procedure_id );
 		$previas = array_column( $antes, null, 'key' );
 		$crudas  = array();
 		foreach ( $rotulos as $i => $rotulo ) {
@@ -879,26 +920,7 @@ final class ProcedureEditor {
 				'row_seq'   => (int) ( $previas[ $key ]['row_seq'] ?? 0 ),
 			);
 		}
-
-		self::$rejected = QuestionChanges::input_errors( $crudas, $antes );
-		if ( '' !== self::$rejected ) {
-			return;
-		}
-		$seq       = self::question_seq( $procedure_id, $antes );
-		$questions = ProcedureQuestions::sanitize( $crudas, $seq );
-		foreach ( $questions as $question ) {
-			if ( ProcedureQuestions::is_delivery( $question ) && ! ProcedureQuestions::valid_delivery( $question ) ) {
-				self::$rejected = 'Cada entrega con plazo propio necesita fechas válidas de apertura y cierre, en ese orden. No se han guardado los campos.';
-				return;
-			}
-		}
-		self::$rejected = QuestionChanges::refusal( $antes, $questions, Applications::answered_keys( $procedure_id ), Applications::used_values( $procedure_id ), '' !== self::field( self::FIELD_Q_POINTS_OK ) );
-		if ( '' !== self::$rejected ) {
-			return;
-		}
-		update_post_meta( $procedure_id, ProcedureMetaKeys::QUESTIONS_SEQ, $seq );
-		update_post_meta( $procedure_id, ProcedureMetaKeys::QUESTIONS, wp_slash( $questions ) );
-		Shell::leave( self::url( $procedure_id, self::PANEL_QUESTIONS, array( self::ARG_NOTICE => 'preguntas' ) ) );
+		return $crudas;
 	}
 
 	/**
@@ -953,6 +975,24 @@ final class ProcedureEditor {
 		self::$rejected = PeopleSpecPanel::save( $procedure_id );
 		if ( '' === self::$rejected ) {
 			Shell::leave( self::url( $procedure_id, self::PANEL_PEOPLE, array( self::ARG_NOTICE => 'personas' ) ) );
+		}
+	}
+
+	/**
+	 * Save whether the procedure asks for a work plan, and the fields of its rows.
+	 *
+	 * @param int $procedure_id Procedure post ID.
+	 * @return void
+	 */
+	private static function save_plan( int $procedure_id ): void {
+		self::$rejected = PlanPanel::save(
+			$procedure_id,
+			self::posted_questions( Plan::spec( $procedure_id )['fields'] ),
+			'' !== self::field( PlanPanel::FIELD_ENABLED ),
+			'' !== self::field( self::FIELD_Q_POINTS_OK )
+		);
+		if ( '' === self::$rejected ) {
+			Shell::leave( self::url( $procedure_id, self::PANEL_PLAN, array( self::ARG_NOTICE => 'plan' ) ) );
 		}
 	}
 
@@ -1415,6 +1455,8 @@ final class ProcedureEditor {
 			'table'                   => array(),
 			'review_states'           => ApplicationMetaKeys::review_states(),
 			'people_spec'             => array(),
+			'plan'                    => array(),
+			'plans'                   => array(),
 			'people'                  => array(),
 			'observe'                 => array(),
 			'advanced'                => array(),
@@ -1555,6 +1597,9 @@ final class ProcedureEditor {
 			} else {
 				$m['observe_status'] = ObserveSettings::status( $procedure_id );
 			}
+		}
+		if ( self::PANEL_PLAN === $m['panel'] ) {
+			$m['plan'] = PlanPanel::model( $procedure_id );
 		}
 		if ( self::PANEL_APPLICATIONS === $m['panel'] ) {
 			// La tabla filtrada, una página, y lo que cuenta el diálogo de

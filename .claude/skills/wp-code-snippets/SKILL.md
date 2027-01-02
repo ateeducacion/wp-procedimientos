@@ -4,10 +4,10 @@ description: Read, compare and publish snippets of the WordPress Code Snippets p
 license: GPL-3.0-or-later
 metadata:
     github-path: skills/wp-code-snippets
-    github-ref: refs/tags/v0.3.1
+    github-ref: refs/tags/v0.3.2
     github-repo: https://github.com/erseco/code-snippets-client
     github-repo-id: "1368161188"
-    github-tree-sha: ad60dd8ff72a277a15bb9cd0a3274b7ba25063e5
+    github-tree-sha: 39fe187fc3a98a8dd29182898b9677ae6b57543b
 name: wp-code-snippets
 ---
 # WordPress Code Snippets from the command line
@@ -40,13 +40,27 @@ download a replacement. Keep secrets out of logs and command arguments.
 
 ```sh
 wp-code-snippets list --env-file .env                        # find the ID
+wp-code-snippets get 42 --env-file .env                      # note active, scope and priority
+git show v1.2.0:snippets/demo.php > deployed.php             # the version deployed last time
+wp-code-snippets diff 42 --file deployed.php --env-file .env        # must be equal: true
 wp-code-snippets diff 42 --file snippets/demo.php --env-file .env
 wp-code-snippets pull 42 --output backup-42.php --env-file .env
 wp-code-snippets push 42 --file snippets/demo.php --env-file .env --dry-run
 # show the diff and the dry run, obtain approval in the conversation, then:
 wp-code-snippets push 42 --file snippets/demo.php --env-file .env --yes
 wp-code-snippets diff 42 --file snippets/demo.php --env-file .env   # equal: true
+wp-code-snippets get 42 --env-file .env                      # same active, code_error null
+# then load a page of the site that runs the snippet
 ```
+
+**Before the push, diff against the version deployed last time**, normally the
+previous release tag. The diff against the new file is never equal, so it cannot
+show that someone edited the snippet in wp-admin. If the remote is not equal to the
+deployed version, stop, show the difference and ask: the push would erase that edit.
+
+**After the push, check that the snippet runs.** `equal: true` only proves that the
+code arrived. If `active` changed, `code_error` is not null or the page fails, stop
+before the next snippet, report it and propose pushing `backup-42.php` to the same ID.
 
 Add `--yes` only after the user approved that exact change on that exact site in
 this conversation. An earlier approval does not cover a later write.

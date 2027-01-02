@@ -33,6 +33,7 @@ en el sitio de destino se hace después, con `npm run snippets`.
 
 ### Pendiente antes de desplegar
 
+- Comprobar que el sitio tiene la página `plan-de-trabajo` con `[prc_plan]`, y crearla si falta: subir el bundle no la crea, y sin ella el plan no sale en el menú (#172)
 - Antes de dejar que un papel de «Participantes» rellene el plan, comprobar que en el sitio nadie puede elegir el correo de su cuenta sin que alguien lo confirme: ni por el proveedor de identidad ni por otro plugin (ADR-0056)
 - Comprobar que el sitio tiene memoria de PHP de sobra al guardar el bundle en Code Snippets
 

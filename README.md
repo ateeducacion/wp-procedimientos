@@ -204,7 +204,7 @@ contraseña es `password` en todos.
 | `editor-ambito2` | `editor` | Ámbito 2 y descendientes |
 | `direccion` | `prc_school_head` | Un centro del catálogo inventado |
 | `direccion2` | `prc_school_head` | Otro centro |
-| `profesor` | `prc_teacher` | Sin centro; tiene una solicitud de ejemplo |
+| `profesor` | `prc_teacher` | Del centro de `direccion`, por el que no solicita: lo suyo es una solicitud individual de ejemplo |
 | `consulta` | `prc_observer` | Una zona del catálogo inventado: consulta, en solo lectura, las solicitudes de sus centros |
 
 Flujo sugerido: entra como `editor-ambito1` y `editor-ambito2` y comprueba que

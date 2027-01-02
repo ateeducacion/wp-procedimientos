@@ -578,9 +578,12 @@ final class Shell {
 			);
 		}
 		if ( $user_id > 0 && user_can( $user_id, ProcedureAccess::CAP_APPLY ) ) {
+			// Un docente es de un centro, pero solicita a título personal
+			// (ADR-0037): si la cuenta no lo trae, no se le echa en falta.
+			$docente = user_can( $user_id, ProcedureAccess::CAP_APPLY_AS_TEACHER );
 			return array(
-				'role'  => 'Equipo directivo',
-				'scope' => self::centre_name( $user_id ),
+				'role'  => $docente ? 'Docente' : 'Equipo directivo',
+				'scope' => $docente && '' === CentreScope::belongs_to( $user_id ) ? '' : self::centre_name( $user_id ),
 			);
 		}
 		if ( $user_id > 0 && user_can( $user_id, ProcedureAccess::CAP_VIEW_APPLICATIONS ) ) {
@@ -634,7 +637,7 @@ final class Shell {
 	 * @return string
 	 */
 	public static function centre_name( int $user_id ): string {
-		$code = CentreScope::code_for( $user_id );
+		$code = CentreScope::belongs_to( $user_id );
 		if ( '' === $code ) {
 			return 'Sin centro asignado';
 		}

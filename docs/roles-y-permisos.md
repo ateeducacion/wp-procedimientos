@@ -274,6 +274,14 @@ aplicativo la lee con `CentreScope::code_for( $user_id )`
 La clave es configurable para que el sitio de destino pueda **seguir usando
 la meta que hoy escribe su inicio de sesión**, sin migrar nada.
 
+**Ser de un centro no es solicitar por él.** El código lo tiene toda cuenta a
+la que el sitio se lo escriba, docentes incluidos. Por eso `CentreScope`
+contesta dos preguntas: `belongs_to()` dice de qué centro es la persona —solo
+lo usa la cabecera— y `code_for()` / `codes_for()`, con qué códigos solicita,
+que para una cuenta con `prc_apply_as_teacher` es **ninguno**: solicita a
+título personal y no presenta, lee ni edita la solicitud de su centro
+(ADR-0037, adenda). Una cuenta es docente o dirección, no las dos.
+
 | Pieza | Dónde |
 |---|---|
 | Código de centro de la persona | meta de usuario, clave por `prc_centre_code_meta_key` |
@@ -403,6 +411,7 @@ Las cuentas de demostración, todas con contraseña `password`:
 | `gestion2` | `prc_manager` | Otro ámbito: sirve para ver el acotado |
 | `direccion` | `prc_school_head` | Un centro del catálogo inventado |
 | `direccion2` | `prc_school_head` | Otro centro: sirve para ver que no se ven las solicitudes entre centros |
+| `profesor` | `prc_teacher` | El mismo centro que `direccion`: sirve para ver que una cuenta docente no solicita por su centro ni ve su solicitud |
 | `consulta` | `prc_observer` | Una zona del catálogo inventado: consulta, en solo lectura, las solicitudes de sus centros |
 
 Para probar el fallo en cerrado hacen falta además una cuenta con

@@ -116,7 +116,7 @@ src/Prc/
 ├── Domain/SignedReceipt.php               Huella del justificante y qué tiene que llevar el PDF firmado. Puro (ADR-0049)
 ├── Domain/CentreEligibility.php            Qué centros admite un procedimiento: titularidad, tipo, isla, lista. Puro
 ├── Domain/CentreCatalog.php                Filtro prc_centres, find/search; titularidad derivada del tipo y zona
-├── Access/CentreScope.php                  Código de centro de la persona (fail-closed)
+├── Access/CentreScope.php                  De qué centro es la persona y con qué códigos solicita (fail-closed)
 ├── Access/ObserverScope.php                Zonas de quien consulta, sus centros del catálogo y lo que nunca se enseña
 ├── Access/ProcedureAccess.php              Único guardián: caps, ámbito, centro, zona, map_meta_cap, pre_get_posts
 ├── Access/SiteRest.php                     Lo del aplicativo que no cuentan las rutas REST del sitio: cuentas, oEmbed y búsqueda (ADR-0053)
@@ -480,6 +480,12 @@ versionaría y falla con el motivo escrito. Las reglas genéricas están en
   una instalación. Isla, tipo y zona se leen del catálogo al pintar
   (`PublicFront/CentreColumns::attributes()`); la solicitud solo guarda código y
   nombre.
+- **Ser de un centro no es solicitar por él** (ADR-0037, adenda): el código
+  de centro lo tiene toda cuenta a la que el sitio se lo escriba, docentes
+  incluidos. Lo que una cuenta puede hacer por un centro se pregunta siempre
+  con `CentreScope::code_for()` o `codes_for()`, que a una cuenta con
+  `prc_apply_as_teacher` no le dan ninguno; `CentreScope::belongs_to()` solo
+  dice de qué centro es, para la cabecera, y **no decide ningún permiso**.
 - **La consulta por zona solo lee** (ADR-0043): `prc_view_applications` da
   `read_post` sobre las solicitudes de los centros de sus zonas en un
   procedimiento publicado con `prc_observable`, y nada más; ni editar, ni

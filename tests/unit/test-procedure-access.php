@@ -687,6 +687,34 @@ class Test_Procedure_Access extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Una cuenta docente tiene centro, pero no solicita por él ni lee su solicitud (ADR-0037).
+	 *
+	 * El código de centro lo tiene toda cuenta a la que el sitio se lo escriba,
+	 * no solo la dirección: si bastara para solicitar, cualquier docente
+	 * presentaría y editaría la solicitud de su centro.
+	 */
+	public function test_a_teacher_with_a_school_does_not_apply_for_it() {
+		$procedimiento = $this->procedure( $this->administrator(), array( $this->area( 'Área de prueba' ) ) );
+		$solicitud     = $this->application( $procedimiento, $this->school_head( 'C0001' ) );
+		$nuevo         = $this->procedure( $this->administrator(), array( $this->area( 'Otro ámbito' ) ) );
+		$docente       = $this->teacher();
+		update_user_meta( $docente, CentreScope::meta_key(), 'C0001' );
+		update_user_meta( $docente, CentreScope::group_meta_key(), 'R0001' );
+
+		$this->assertSame( array(), CentreScope::codes_for( $docente ), 'no solicita con ningún código' );
+		$this->assertFalse( ProcedureAccess::can_apply( $docente, $nuevo ) );
+		$this->assertFalse( ProcedureAccess::can_apply( $docente, $nuevo, 'C0001' ) );
+		$this->assertFalse( ProcedureAccess::can_apply( $docente, $procedimiento ), 'ni donde su centro ya solicitó' );
+		$this->assertStringContainsString( 'lo presenta la dirección del centro', ProcedureAccess::why_not_apply( $docente, $nuevo ) );
+		$this->assertFalse( ProcedureAccess::can_view_application( $docente, $solicitud ) );
+		$this->assertFalse( user_can( $docente, 'read_post', $solicitud ) );
+
+		// El centro sigue siendo el suyo, y a título personal solicita igual.
+		$this->assertSame( 'C0001', CentreScope::belongs_to( $docente ) );
+		$this->assertTrue( ProcedureAccess::can_apply( $docente ) );
+	}
+
+	/**
 	 * Quien administra el aplicativo pasa por encima de todo.
 	 */
 	public function test_the_manager_sees_everything() {

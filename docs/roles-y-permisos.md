@@ -182,8 +182,8 @@ Tres precisiones sobre WordPress, que es donde se falla:
 
 Es la tabla que hay que poder repetir sin mirarla. «Su ámbito» es la
 intersección entre los ámbitos de la persona (con sus descendientes) y el
-ámbito del procedimiento; «su centro», que el código de centro de la persona
-coincide con `prc_centre_code` de la solicitud.
+ámbito del procedimiento; «su centro», que el código con el que la persona
+solicita coincide con `prc_centre_code` de la solicitud.
 
 | Acción | Quién | Y además |
 |---|---|---|
@@ -283,7 +283,12 @@ que para una cuenta con `prc_apply_as_teacher` es **ninguno**: solicita a
 título personal, y ser de un centro no le deja presentar, leer ni editar la
 solicitud de ese centro (ADR-0037, adenda). Si además revisa, lo que haga
 sobre esa solicitud sale de su permiso de revisión, como con cualquier otra.
-Una cuenta es docente o dirección, no las dos.
+
+Una cuenta es docente o dirección, no las dos, y **nada lo impide al repartir
+roles: manda la capacidad docente**. Una cuenta con `prc_apply` y
+`prc_apply_as_teacher` se trata como docente y deja de solicitar por su
+centro, así que a una dirección no se le da la capacidad docente. Le pasa
+también al superadministrador de una red, que tiene todas las capacidades.
 
 | Pieza | Dónde |
 |---|---|
@@ -294,9 +299,9 @@ Una cuenta es docente o dirección, no las dos.
 
 Cuatro reglas:
 
-1. **Falla en cerrado.** `prc_apply` sin código de centro no sirve para nada:
-   la pantalla dice «Su cuenta no tiene centro asignado» y no ofrece el
-   formulario.
+1. **Falla en cerrado.** `prc_apply` sin código de centro no sirve para
+   solicitar por un centro: a una dirección la pantalla le dice «Su cuenta no
+   tiene centro asignado» y no le ofrece el formulario.
 2. **El centro no se teclea.** En la solicitud, código y nombre son de solo
    lectura; vienen de la cuenta.
 3. **Un centro que no está en el catálogo solicita igual a un procedimiento
@@ -307,9 +312,10 @@ Cuatro reglas:
    lista cerrada sola, basta estar en ella; con el catálogo entero vacío, la
    titularidad no cierra. Quien ya presentó la suya la sigue editando
    ([ADR-0042](adr/ADR-0042-la-titularidad-se-deriva-del-tipo-y-el-procedimiento-acota-que-centros-solicitan.md)).
-4. **La solicitud es del centro, no de la persona.** Dos cuentas con el mismo
-   código de centro editan la misma solicitud; quien la presentó es
-   `post_author` y sirve para los correos y para las peticiones de acceso.
+4. **La solicitud es del centro, no de la persona.** Dos cuentas que solicitan
+   por el mismo centro editan la misma solicitud; una cuenta docente de ese
+   centro, no. Quien la presentó es `post_author` y sirve para los correos y
+   para las peticiones de acceso.
 
 ### El acotado por zona
 

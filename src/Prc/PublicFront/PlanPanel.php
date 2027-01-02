@@ -31,6 +31,16 @@ final class PlanPanel {
 	public const FIELD_ENABLED = 'prc_plan_enabled';
 
 	/**
+	 * What the last submit sent, while it stays refused, and for which procedure.
+	 *
+	 * Lo deja {@see save()}, que solo corre con el nonce y el permiso ya
+	 * comprobados: lo que se repinta no sale nunca de un envío sin validar.
+	 *
+	 * @var array{procedure:int, enabled:bool, fields:array<int, array<string, mixed>>}|null
+	 */
+	private static $refused = null;
+
+	/**
 	 * Store what the panel sent.
 	 *
 	 * @param int                              $procedure_id Procedure post ID.
@@ -43,8 +53,13 @@ final class PlanPanel {
 		if ( self::for_teachers( $procedure_id ) ) {
 			return 'Los procedimientos para profesorado no tienen plan de trabajo: cada solicitud es de una sola persona. No se ha guardado nada.';
 		}
-		$antes  = Plan::spec( $procedure_id );
-		$porque = QuestionChanges::input_errors( $raw, $antes['fields'] );
+		self::$refused = array(
+			'procedure' => $procedure_id,
+			'enabled'   => $enabled,
+			'fields'    => $raw,
+		);
+		$antes         = Plan::spec( $procedure_id );
+		$porque        = QuestionChanges::input_errors( $raw, $antes['fields'] );
 		if ( '' !== $porque ) {
 			return $porque;
 		}
@@ -67,6 +82,7 @@ final class PlanPanel {
 			return $porque;
 		}
 		update_post_meta( $procedure_id, ProcedureMetaKeys::PLAN_SPEC, wp_slash( $spec ) );
+		self::$refused = null;
 		return '';
 	}
 
@@ -93,21 +109,62 @@ final class PlanPanel {
 	}
 
 	/**
-	 * What the panel shows.
+	 * What the panel shows: the stored specification, or what was sent when
+	 * the last submit was refused.
 	 *
 	 * @param int $procedure_id Procedure post ID.
 	 * @return array<string, mixed>
 	 */
 	public static function model( int $procedure_id ): array {
-		$spec = Plan::spec( $procedure_id );
+		$counts = self::counts( $procedure_id );
+		$spec   = self::typed( $procedure_id, Plan::spec( $procedure_id ), $counts );
 		return array(
 			'teachers' => self::for_teachers( $procedure_id ),
 			'enabled'  => $spec['enabled'],
 			'fields'   => $spec['fields'],
 			'types'    => PlanSpec::types(),
-			'counts'   => self::counts( $procedure_id ),
+			'counts'   => $counts,
 			'groups'   => array_column( Plan::groups( $procedure_id ), 'label' ),
 		);
+	}
+
+	/**
+	 * The specification a refused submit repaints, so that correcting it is
+	 * not starting over; the stored one when nothing was refused.
+	 *
+	 * @param int                  $procedure_id Procedure post ID.
+	 * @param array<string, mixed> $spec         The stored specification.
+	 * @param array<string, int>   $counts       Field key => applications that answered it.
+	 * @return array<string, mixed>
+	 */
+	private static function typed( int $procedure_id, array $spec, array $counts ): array {
+		if ( null === self::$refused || $procedure_id !== self::$refused['procedure'] ) {
+			return $spec;
+		}
+		$guardados = array_column( $spec['fields'], null, 'key' );
+		$enviados  = array();
+		foreach ( self::$refused['fields'] as $campo ) {
+			$clave = (string) ( $campo['key'] ?? '' );
+			// Un campo ya contestado no se quita nunca: vuelve como estaba
+			// guardado, o el siguiente envío se rechazaría por lo mismo.
+			$enviados[] = '' === (string) ( $campo['label'] ?? '' ) && isset( $counts[ $clave ], $guardados[ $clave ] ) ? $guardados[ $clave ] : $campo;
+		}
+		$campos = PlanSpec::sanitize(
+			array(
+				'fields' => $enviados,
+				'seq'    => $spec['seq'],
+			)
+		)['fields'];
+		foreach ( $campos as $i => $campo ) {
+			// Un campo nuevo recibe su clave al guardarse, no al repintarse.
+			if ( ! isset( $guardados[ $campo['key'] ] ) ) {
+				$campos[ $i ]['key'] = '';
+			}
+		}
+		return array(
+			'enabled' => self::$refused['enabled'],
+			'fields'  => $campos,
+		) + $spec;
 	}
 
 	/**

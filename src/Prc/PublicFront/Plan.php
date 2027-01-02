@@ -106,7 +106,9 @@ final class Plan {
 	/**
 	 * The answers of every row of every application of a procedure, removed rows too.
 	 *
-	 * Es lo que decide qué campos del plan ya no pueden cambiar de tipo.
+	 * Es lo que decide qué campos del plan ya no pueden cambiar de tipo. Las
+	 * solicitudes retiradas cuentan: se pueden restaurar, y su plan vuelve
+	 * con ellas (ADR-0044).
 	 *
 	 * @param int $procedure_id Procedure post ID.
 	 * @return array<int, array<int, array<string, mixed>>> Application ID => answers of each of its rows.
@@ -115,8 +117,17 @@ final class Plan {
 		// ponytail: lee todas las acciones del procedimiento, miles en uno
 		// grande; solo lo pide el panel del taller. Si pesa, contar con una
 		// consulta agregada o guardar el recuento al escribir.
-		$out = array();
-		foreach ( self::posts( wp_list_pluck( Applications::for_procedure( $procedure_id ), 'ID' ) ) as $post ) {
+		$solicitudes = $procedure_id <= 0 ? array() : get_posts(
+			array(
+				'post_type'   => ApplicationPostType::POST_TYPE,
+				'post_parent' => $procedure_id,
+				'post_status' => array( 'publish', 'trash' ),
+				'numberposts' => -1,
+				'fields'      => 'ids',
+			)
+		);
+		$out         = array();
+		foreach ( self::posts( $solicitudes ) as $post ) {
 			$out[ (int) $post->post_parent ][] = PlanSpec::row( get_post_meta( $post->ID, PlanItemPostType::META, true ) )['answers'];
 		}
 		return $out;

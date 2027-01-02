@@ -12725,9 +12725,20 @@ final class Shell {
 
 
 
+
 	private static function current_url(): string {
 		$destino = is_singular() ? (string) get_permalink() : '';
-		return '' !== $destino ? $destino : home_url( '/' );
+		if ( '' === $destino ) {
+			return home_url( '/' );
+		}
+		foreach ( array( self::ARG_PROCEDURE, PlanForm::ARG_APPLICATION ) as $arg ) {
+
+			$id = isset( $_GET[ $arg ] ) && is_scalar( $_GET[ $arg ] ) ? absint( wp_unslash( $_GET[ $arg ] ) ) : 0;
+			if ( $id > 0 ) {
+				$destino = add_query_arg( $arg, $id, $destino );
+			}
+		}
+		return $destino;
 	}
 
 
@@ -17769,12 +17780,23 @@ final class Plan {
 
 
 
+
+
 	public static function answers_of_procedure( int $procedure_id ): array {
 
 
 
-		$out = array();
-		foreach ( self::posts( wp_list_pluck( Applications::for_procedure( $procedure_id ), 'ID' ) ) as $post ) {
+		$solicitudes = $procedure_id <= 0 ? array() : get_posts(
+			array(
+				'post_type'   => ApplicationPostType::POST_TYPE,
+				'post_parent' => $procedure_id,
+				'post_status' => array( 'publish', 'trash' ),
+				'numberposts' => -1,
+				'fields'      => 'ids',
+			)
+		);
+		$out         = array();
+		foreach ( self::posts( $solicitudes ) as $post ) {
 			$out[ (int) $post->post_parent ][] = PlanSpec::row( get_post_meta( $post->ID, PlanItemPostType::META, true ) )['answers'];
 		}
 		return $out;
@@ -19672,13 +19694,28 @@ final class PlanPanel {
 
 
 
+	private static $refused = null;
+
+
+
+
+
+
+
+
+
 
 	public static function save( int $procedure_id, array $raw, bool $enabled, bool $points_ok ): string {
 		if ( self::for_teachers( $procedure_id ) ) {
 			return 'Los procedimientos para profesorado no tienen plan de trabajo: cada solicitud es de una sola persona. No se ha guardado nada.';
 		}
-		$antes  = Plan::spec( $procedure_id );
-		$porque = QuestionChanges::input_errors( $raw, $antes['fields'] );
+		self::$refused = array(
+			'procedure' => $procedure_id,
+			'enabled'   => $enabled,
+			'fields'    => $raw,
+		);
+		$antes         = Plan::spec( $procedure_id );
+		$porque        = QuestionChanges::input_errors( $raw, $antes['fields'] );
 		if ( '' !== $porque ) {
 			return $porque;
 		}
@@ -19701,6 +19738,7 @@ final class PlanPanel {
 			return $porque;
 		}
 		update_post_meta( $procedure_id, ProcedureMetaKeys::PLAN_SPEC, wp_slash( $spec ) );
+		self::$refused = null;
 		return '';
 	}
 
@@ -19732,16 +19770,57 @@ final class PlanPanel {
 
 
 
+
 	public static function model( int $procedure_id ): array {
-		$spec = Plan::spec( $procedure_id );
+		$counts = self::counts( $procedure_id );
+		$spec   = self::typed( $procedure_id, Plan::spec( $procedure_id ), $counts );
 		return array(
 			'teachers' => self::for_teachers( $procedure_id ),
 			'enabled'  => $spec['enabled'],
 			'fields'   => $spec['fields'],
 			'types'    => PlanSpec::types(),
-			'counts'   => self::counts( $procedure_id ),
+			'counts'   => $counts,
 			'groups'   => array_column( Plan::groups( $procedure_id ), 'label' ),
 		);
+	}
+
+
+
+
+
+
+
+
+
+
+	private static function typed( int $procedure_id, array $spec, array $counts ): array {
+		if ( null === self::$refused || $procedure_id !== self::$refused['procedure'] ) {
+			return $spec;
+		}
+		$guardados = array_column( $spec['fields'], null, 'key' );
+		$enviados  = array();
+		foreach ( self::$refused['fields'] as $campo ) {
+			$clave = (string) ( $campo['key'] ?? '' );
+
+
+			$enviados[] = '' === (string) ( $campo['label'] ?? '' ) && isset( $counts[ $clave ], $guardados[ $clave ] ) ? $guardados[ $clave ] : $campo;
+		}
+		$campos = PlanSpec::sanitize(
+			array(
+				'fields' => $enviados,
+				'seq'    => $spec['seq'],
+			)
+		)['fields'];
+		foreach ( $campos as $i => $campo ) {
+
+			if ( ! isset( $guardados[ $campo['key'] ] ) ) {
+				$campos[ $i ]['key'] = '';
+			}
+		}
+		return array(
+			'enabled' => self::$refused['enabled'],
+			'fields'  => $campos,
+		) + $spec;
 	}
 
 

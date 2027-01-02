@@ -838,6 +838,38 @@ class Test_Shell extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Del acceso se vuelve a la misma solicitud o procedimiento, sin los filtros de la pantalla.
+	 */
+	public function test_the_login_comes_back_to_the_same_application_or_procedure() {
+		$this->acting_as( 0 );
+
+		$plan = (string) get_permalink( get_page_by_path( Shell::SLUGS['plan'] ) );
+		$this->go_to(
+			add_query_arg(
+				array(
+					'solicitud' => '123',
+					'accion'    => '9',
+					'aviso'     => 'guardada',
+				),
+				$plan
+			)
+		);
+		$this->assertSame(
+			wp_login_url( add_query_arg( 'solicitud', 123, $plan ) ),
+			$this->exit_url( array( Shell::class, 'require_login' ) ),
+			'Sin la solicitud, la pantalla del plan no sabe cuál enseñar al volver.'
+		);
+
+		$solicitud = (string) get_permalink( get_page_by_path( Shell::SLUGS['apply'] ) );
+		$this->go_to( add_query_arg( Shell::ARG_PROCEDURE, '45abc', $solicitud ) );
+		$this->assertSame(
+			wp_login_url( add_query_arg( Shell::ARG_PROCEDURE, 45, $solicitud ) ),
+			$this->exit_url( array( Shell::class, 'require_login' ) ),
+			'Solo el número: lo demás no se arrastra al formulario de acceso.'
+		);
+	}
+
+	/**
 	 * La pantalla se sirve sola: el documento entero, y sin la plantilla del tema.
 	 */
 	public function test_the_application_serves_its_own_document() {

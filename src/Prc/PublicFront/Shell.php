@@ -1018,14 +1018,25 @@ final class Shell {
 	/**
 	 * Where the person is right now, to come back after logging in.
 	 *
-	 * Solo el permalink: los filtros de la consulta no se arrastran hasta el
-	 * formulario de acceso, y volver a la pantalla ya es lo que hace falta.
+	 * El permalink y de qué es la pantalla —el procedimiento o la solicitud—:
+	 * sin eso se vuelve a una pantalla que no sabe qué enseñar. Los filtros y
+	 * los avisos no se arrastran hasta el formulario de acceso.
 	 *
 	 * @return string
 	 */
 	private static function current_url(): string {
 		$destino = is_singular() ? (string) get_permalink() : '';
-		return '' !== $destino ? $destino : home_url( '/' );
+		if ( '' === $destino ) {
+			return home_url( '/' );
+		}
+		foreach ( array( self::ARG_PROCEDURE, PlanForm::ARG_APPLICATION ) as $arg ) {
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- solo se lee un número para volver a la misma pantalla.
+			$id = isset( $_GET[ $arg ] ) && is_scalar( $_GET[ $arg ] ) ? absint( wp_unslash( $_GET[ $arg ] ) ) : 0;
+			if ( $id > 0 ) {
+				$destino = add_query_arg( $arg, $id, $destino );
+			}
+		}
+		return $destino;
 	}
 
 	/**

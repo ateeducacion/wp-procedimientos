@@ -336,3 +336,22 @@ existe». Leer el plan pide ahora la capacidad de revisar y el ámbito, sin el
 cierre. Escribirlo sigue cerrado para todos.
 
 Asistencia de IA: Claude Code, claude-fable-5-2.
+
+## Adenda — 2027-01-02 (#172, lo que quedaba de la revisión)
+
+**Una solicitud retirada sigue protegiendo sus campos.** Arriba se dice que de
+un campo que alguna acción ya contestó no se cambia el tipo ni se quita. La
+cuenta solo miraba las solicitudes presentadas: al retirar la única que había
+contestado un campo, quien gestiona podía quitarlo o cambiarle el tipo, y al
+restaurarla (ADR-0044) su plan volvía con respuestas que ya no cuadraban con
+nada. `Plan::answers_of_procedure()` cuenta ahora también las retiradas. El
+contra: un campo contestado solo por una solicitud retirada que nadie va a
+restaurar se queda sin poder quitarse, y el panel lo cuenta entre las que lo
+han contestado sin decir que está retirada.
+
+Dos arreglos más de esa revisión, que no cambian ninguna decisión: el panel
+«Plan de trabajo» repinta lo que se mandó cuando rechaza un envío, y al
+formulario de acceso se va con la solicitud o el procedimiento de la pantalla,
+para volver a la misma.
+
+Asistencia de IA: Claude Code, claude-fable-5-2.

@@ -213,7 +213,7 @@ Ni una capa más. Si crees que hace falta otra, escribe la ADR primero.
 | Comprobar el código como lo revisaría WordPress.org | `make check-plugin` (errores **y avisos**) |
 | Ver cómo queda todo después de un cambio | `make capturas` — la CI guarda el informe en el artefacto del PR |
 | Publicar una versión | `make release` (tras cerrar el bloque del CHANGELOG) |
-| Llevar un snippet al sitio de destino | `npm run snippets -- …`, siguiendo la skill `wp-code-snippets`: `list` → `diff` → `pull` → `push --dry-run` → `push --yes` solo con aprobación expresa |
+| Llevar un snippet al sitio de destino | `npm run backup` y después `npm run snippets -- …`, siguiendo la skill `wp-code-snippets`: `list` → `pull` → `diff` con la versión desplegada, sacada con `git show <revisión>:snippets/…`. La revisión es la etiqueta del `@version` que lleva el bundle del sitio o, si no coincide, la que se encuentre con `git log -- snippets/…`. Si el código del sitio no es igual al de ninguna, **parar y preguntar**: alguien lo ha editado allí. Si coincide, `diff` con la nueva → `push --dry-run` → `push --yes` solo con aprobación expresa → comprobar `active`, `code_error` y que la web responde |
 
 Sitio local: <http://localhost:8698> (`admin` / `password`). Tests en el 8699.
 

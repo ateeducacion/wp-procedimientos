@@ -149,7 +149,7 @@ y van en las secciones siguientes.
 
 | Capacidad | `prc_school_head` | `prc_manager` | `administrator` | Qué abre |
 |---|:-:|:-:|:-:|---|
-| `prc_apply` | ✓ | | | Presentar y editar la solicitud **de su centro**; las páginas `solicitud` y `mi-centro`; el botón «Solicitar» / «Mi solicitud»; rellenar el plan de trabajo de su centro en `plan-de-trabajo`, donde el procedimiento lo pide (ADR-0055) |
+| `prc_apply` | ✓ | | | Presentar y editar la solicitud **de su centro**; las páginas `solicitud` y `mi-centro`; el botón «Solicitar» / «Mi solicitud»; rellenar el plan de trabajo de su centro en `plan-de-trabajo`, donde el procedimiento lo pide (ADR-0055). El plan lo rellenan además, **sin ninguna capacidad**, las personas de la lista de participantes con un papel marcado: más abajo, «El plan de trabajo por la lista» |
 | `prc_manage_procedures` | | ✓ | ✓ | Crear, editar, publicar y archivar procedimientos **de sus ámbitos**; la página `gestion-de-procedimientos`; los paneles Datos, Campos adicionales, Participantes, Enlaces y Publicación del taller; el botón «Gestionar» |
 | `prc_review_applications` | | ✓ | ✓ | El panel Solicitudes del taller: ver, admitir, excluir, pedir subsanar con nota y exportar el CSV de esos procedimientos |
 | `prc_manage_all_areas` | | | ✓ | Saltarse el acotado por ámbito, y ver los procedimientos que se han quedado sin ámbito |
@@ -210,6 +210,8 @@ solicita coincide con `prc_centre_code` de la solicitud.
 | Consultar las solicitudes de un procedimiento en solo lectura | `prc_view_applications` con zona, o quien gestiona su ámbito | El procedimiento publicado y con `prc_observable`; quien consulta, solo los centros de sus zonas |
 | Descargar los documentos desde la consulta | Los mismos | Además, `prc_observer_files` en el procedimiento |
 | Exportar la consulta a CSV | Los mismos | Además, `prc_observer_export`; nunca el DNI ni la nota |
+| Rellenar el plan de trabajo de una solicitud | `prc_apply` de ese centro, o cualquier cuenta cuyo correo esté en la lista de participantes de **esa** solicitud con un papel que lleve «Rellena el plan de trabajo» (`ProcedureAccess::fills_plan()`; meta capacidad `prc_edit_plan`) | El procedimiento pide plan, está publicado y no es histórico, y la solicitud no está excluida |
+| Leer el plan de trabajo y su historial | Los mismos, y quien revisa el procedimiento | También en histórico |
 
 Las cuatro meta capacidades de la
 [ADR-0044](adr/ADR-0044-actuar-sobre-una-solicitud-y-su-historial.md) no se
@@ -220,6 +222,29 @@ la presentó: solo la ve quien revisa.
 Lo que cada **estado** del procedimiento permite está en la tabla de
 [SDD-0001](sdd/SDD-0001-arquitectura-del-aplicativo-de-procedimientos.md):
 esta tabla dice quién; aquella, cuándo.
+
+### El plan de trabajo por la lista
+
+Es el único permiso del aplicativo que **no cuelga de una capacidad**
+([ADR-0056](adr/ADR-0056-las-personas-de-la-lista-rellenan-el-plan-con-su-cuenta.md)).
+El centro da de alta a una persona en la lista de participantes con un papel
+que en el taller lleva «Rellena el plan de trabajo», y la cuenta que tenga ese
+correo escribe el plan de esa solicitud. Nada más: ni la solicitud, ni sus
+documentos, ni la lista.
+
+| Pieza | Dónde |
+|---|---|
+| Qué papeles rellenan el plan | `fills_plan` en cada papel de `prc_people_spec`; la casilla de «Participantes» en el taller |
+| Quién es cada persona | El correo de la cuenta, en minúsculas, contra el de la fila. Los correos de una cuenta: el suyo y los del filtro `prc_account_emails` |
+| La regla | `ProcedureAccess::fills_plan()`, que solo entra en `can_view_plan()` y en `can_edit_plan()` |
+| Por dónde entra | La entrada «Plan de trabajo» del menú y la pantalla `plan-de-trabajo` sin `?solicitud=` (`Plan::by_list()`) |
+
+**Antes de marcar un papel en una instalación**, dos comprobaciones que el
+repositorio no puede hacer: que el correo de una cuenta no lo pueda elegir la
+propia persona —si se entra con un proveedor de identidad externo, que lo
+afirme el proveedor— y que ningún plugin deje cambiarlo sin confirmarlo. Del
+núcleo, la única puerta que lo cambiaba sin confirmar era la REST, y
+`Access/SiteRest::email()` la cierra.
 
 ### El acotado por ámbito
 

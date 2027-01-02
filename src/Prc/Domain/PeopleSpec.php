@@ -18,8 +18,8 @@ use Prc\Meta\ProcedureMetaKeys;
  *
  * ```
  * { enabled: true,
- *   roles:  [ { key: 'r1', label: 'Coordinación', needs_group: false },
- *             { key: 'r2', label: 'Participante', needs_group: true } ],
+ *   roles:  [ { key: 'r1', label: 'Coordinación', needs_group: false, fills_plan: true },
+ *             { key: 'r2', label: 'Participante', needs_group: true, fills_plan: false } ],
  *   role_seq: 2,
  *   groups: [ { key: 'g1', label: 'Eje 1' } ], group_seq: 1,
  *   min: 1, max: 20, unique_per_group: false, multi_role: false,
@@ -29,6 +29,10 @@ use Prc\Meta\ProcedureMetaKeys;
  * Las claves de papeles y grupos las genera el aplicativo y salen de un
  * contador que nunca baja, como las preguntas (ADR-0040): renombrar no
  * descoloca a nadie y uno nuevo no hereda las personas de uno borrado.
+ *
+ * `fills_plan` dice que las personas con ese papel rellenan el plan de
+ * trabajo de su centro con su propia cuenta (ADR-0056): quién es cada una lo
+ * decide {@see \Prc\Access\ProcedureAccess::fills_plan()} por su correo.
  */
 final class PeopleSpec {
 
@@ -50,7 +54,7 @@ final class PeopleSpec {
 	 * A stored or typed specification, normalised.
 	 *
 	 * @param mixed $raw Stored value.
-	 * @return array{enabled:bool, roles:array<int, array{key:string, label:string, needs_group:bool}>, role_seq:int, groups:array<int, array{key:string, label:string}>, group_seq:int, min:int, max:int, unique_per_group:bool, multi_role:bool, opens_at:string, closes_at:string, admitted_only:bool}
+	 * @return array{enabled:bool, roles:array<int, array{key:string, label:string, needs_group:bool, fills_plan:bool}>, role_seq:int, groups:array<int, array{key:string, label:string}>, group_seq:int, min:int, max:int, unique_per_group:bool, multi_role:bool, opens_at:string, closes_at:string, admitted_only:bool}
 	 */
 	public static function sanitize( $raw ): array {
 		$raw    = is_array( $raw ) ? $raw : array();
@@ -66,6 +70,7 @@ final class PeopleSpec {
 						'key'         => $role['key'],
 						'label'       => $role['label'],
 						'needs_group' => ! empty( $role['needs_group'] ),
+						'fills_plan'  => ! empty( $role['fills_plan'] ),
 					);
 				},
 				$roles['items']
@@ -119,6 +124,7 @@ final class PeopleSpec {
 				'key'         => $key,
 				'label'       => $label,
 				'needs_group' => ! empty( $item['needs_group'] ),
+				'fills_plan'  => ! empty( $item['fills_plan'] ),
 			);
 		}
 		foreach ( $items as $i => $item ) {
@@ -142,13 +148,19 @@ final class PeopleSpec {
 	 * ({@see QuestionGrid::match_rows()}): una línea igual es esa; una
 	 * cambiada en su mismo sitio es la misma renombrada.
 	 *
-	 * @param array<string, mixed> $raw      `enabled`, `roles`, `groups`, `min`, `max`, `unique_per_group`, `multi_role`, `opens_at`, `closes_at`, `admitted_only`.
+	 * Qué papeles rellenan el plan de trabajo llega aparte, en `plan`, por el
+	 * número de su línea. No es una marca del texto a propósito: da un permiso,
+	 * y un rótulo que acabase en «| plan» lo daría sin que nadie lo marcase.
+	 *
+	 * @param array<string, mixed> $raw      `enabled`, `roles`, `groups`, `plan`, `min`, `max`, `unique_per_group`, `multi_role`, `opens_at`, `closes_at`, `admitted_only`.
 	 * @param array<string, mixed> $previous The stored specification.
 	 * @return array{spec:array<string, mixed>, error:string} Error empty when it can be stored.
 	 */
 	public static function from_input( array $raw, array $previous ): array {
+		// El texto de papeles va sin recortar: una fila en blanco al principio
+		// es un papel que se quita, y las casillas van por el número de línea.
 		$previous = self::sanitize( $previous );
-		$roles    = self::typed_roles( self::text( $raw, 'roles' ), $previous['roles'] );
+		$roles    = self::typed_roles( self::text( $raw, 'roles', '' ), $previous['roles'], (array) ( $raw['plan'] ?? array() ) );
 		$groups   = QuestionGrid::match_rows( self::text( $raw, 'groups' ), $previous['groups'] );
 		$min      = self::text( $raw, 'min' );
 		$max      = self::text( $raw, 'max' );
@@ -182,23 +194,27 @@ final class PeopleSpec {
 	 *
 	 * @param string                           $text     One role per line.
 	 * @param array<int, array<string, mixed>> $previous Stored roles.
-	 * @return array<int, array{key:string, label:string, needs_group:bool}>
+	 * @param array<int, mixed>                $plan     Line number => whether that role fills the work plan.
+	 * @return array<int, array{key:string, label:string, needs_group:bool, fills_plan:bool}>
 	 */
-	private static function typed_roles( string $text, array $previous ): array {
+	private static function typed_roles( string $text, array $previous, array $plan ): array {
 		$marcas = array();
 		$lineas = array();
-		foreach ( (array) preg_split( '/\r\n|\r|\n/', $text ) as $linea ) {
-			list( $rotulo, $marca ) = self::split_role( (string) $linea );
+		foreach ( (array) preg_split( '/\r\n|\r|\n/', $text ) as $n => $linea ) {
+			list( $rotulo, $grupo ) = self::split_role( (string) $linea );
 			$lineas[]               = $rotulo;
-			if ( '' !== $rotulo ) {
-				$marcas[] = $marca;
-			}
+			$marcas[]               = array(
+				'needs_group' => $grupo,
+				'fills_plan'  => ! empty( $plan[ $n ] ),
+			);
 		}
 		$out = array();
 		// match_rows() devuelve una fila por línea no vacía y en su orden:
-		// la marca se empareja por posición, no buscando el rótulo.
+		// las marcas, sin las de las líneas en blanco, se emparejan por
+		// posición, no buscando el rótulo.
+		$marcas = array_values( array_intersect_key( $marcas, array_filter( $lineas, 'strlen' ) ) );
 		foreach ( QuestionGrid::match_rows( implode( "\n", $lineas ), $previous ) as $i => $role ) {
-			$out[] = $role + array( 'needs_group' => ! empty( $marcas[ $i ] ) );
+			$out[] = $role + $marcas[ $i ];
 		}
 		return $out;
 	}
@@ -210,14 +226,12 @@ final class PeopleSpec {
 	 * @return array{0:string, 1:bool}
 	 */
 	private static function split_role( string $linea ): array {
-		$partes = array_map( 'trim', explode( '|', $linea ) );
-		$marca  = count( $partes ) > 1 && self::GROUP_MARK === strtolower( (string) end( $partes ) );
-		if ( $marca ) {
-			array_pop( $partes );
-		}
+		// La marca es el último trozo, y solo detrás de una barra: un papel
+		// que se llame «grupo» es un papel.
+		preg_match( '/^(.*?)(\|\s*' . self::GROUP_MARK . '\s*)?$/is', $linea, $m );
 		// Sin trozos vacíos: «Coordinación |» o «A ||» se quedan en su
 		// rótulo, y una línea que solo lleva barras no es un papel.
-		return array( trim( implode( ' | ', array_filter( $partes, 'strlen' ) ) ), $marca );
+		return array( implode( ' | ', array_filter( array_map( 'trim', explode( '|', $m[1] ) ), 'strlen' ) ), isset( $m[2] ) );
 	}
 
 	/**
@@ -347,6 +361,20 @@ final class PeopleSpec {
 			$lineas[] = (string) $role['label'] . ( ! empty( $role['needs_group'] ) ? ' | ' . self::GROUP_MARK : '' );
 		}
 		return implode( "\n", $lineas );
+	}
+
+	/**
+	 * The keys of the roles whose people fill the work plan.
+	 *
+	 * Con la lista apagada, ninguno: el centro ya no la puede corregir, y un
+	 * permiso que nadie puede retirar no se da.
+	 *
+	 * @param mixed $spec Specification.
+	 * @return string[]
+	 */
+	public static function plan_roles( $spec ): array {
+		$spec = self::sanitize( $spec );
+		return $spec['enabled'] ? array_keys( array_filter( array_column( $spec['roles'], 'fills_plan', 'key' ) ) ) : array();
 	}
 
 	/**
@@ -554,12 +582,13 @@ final class PeopleSpec {
 	/**
 	 * One typed field, as trimmed text.
 	 *
-	 * @param array<string, mixed> $raw Raw fields.
-	 * @param string               $key Field.
+	 * @param array<string, mixed> $raw   Raw fields.
+	 * @param string               $key   Field.
+	 * @param string               $chars What to trim: nothing for a text whose line numbers matter.
 	 * @return string
 	 */
-	private static function text( array $raw, string $key ): string {
+	private static function text( array $raw, string $key, string $chars = " \n\r\t\v\0" ): string {
 		$value = $raw[ $key ] ?? '';
-		return is_scalar( $value ) ? trim( (string) $value ) : '';
+		return is_scalar( $value ) ? trim( (string) $value, $chars ) : '';
 	}
 }

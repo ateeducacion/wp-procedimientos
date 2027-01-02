@@ -216,6 +216,7 @@ class Test_Procedure_Copy extends WP_UnitTestCase {
 						'key'         => 'r2',
 						'label'       => 'Coordinación',
 						'needs_group' => false,
+						'fills_plan'  => true,
 					),
 					array(
 						'key'         => 'r6',
@@ -243,6 +244,7 @@ class Test_Procedure_Copy extends WP_UnitTestCase {
 		$this->assertTrue( $spec['enabled'] );
 		$this->assertSame( array( 'r1', 'r2' ), array_column( $spec['roles'], 'key' ) );
 		$this->assertSame( array( false, true ), array_column( $spec['roles'], 'needs_group' ) );
+		$this->assertSame( array( true, false ), array_column( $spec['roles'], 'fills_plan' ), 'Quién rellena el plan es del procedimiento: se copia.' );
 		$this->assertSame( 2, $spec['role_seq'] );
 		$this->assertSame( array( 'g1' ), array_column( $spec['groups'], 'key' ) );
 		$this->assertSame( 1, $spec['group_seq'] );

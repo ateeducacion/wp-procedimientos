@@ -34,18 +34,38 @@ final class PlanView {
 		if ( '' !== (string) $m['aviso'] ) {
 			return Shell::render( 'Plan de trabajo', '', Shell::notice( 'error', (string) $m['aviso'] ) );
 		}
+		if ( isset( $m['plans'] ) ) {
+			return Shell::render( 'Planes de trabajo', '', self::plans( (array) $m['plans'] ) );
+		}
 		$flash = (array) $m['flash'];
 		$body  = array() !== (array) $m['invalid']
 			? FieldErrorView::summary( (string) $flash['texto'], (array) $m['invalid'] )
 			: Shell::notice( (string) $flash['tipo'], (string) $flash['texto'], true );
 		$body .= '' !== (string) $m['back']
-			? '<p class="prc-volver"><a href="' . esc_url( (string) $m['back'] ) . '">Volver a las solicitudes</a></p>'
+			? '<p class="prc-volver"><a href="' . esc_url( (string) $m['back'] ) . '">' . esc_html( (string) $m['back_label'] ) . '</a></p>'
 			: '';
 		$body .= self::rows( $m ) . self::removed( (array) $m['removed'] );
 		$body .= ! empty( $m['can_edit'] ) ? self::form( $m ) : Shell::notice( 'aviso', (string) $m['why'] );
 		// El historial de la acción que se mira lo lee también quien no escribe.
 		$body .= self::history( (array) $m['history'] );
 		return Shell::render( 'Plan de trabajo', trim( (string) $m['title'] . ' · ' . (string) $m['centre'], ' ·' ), $body );
+	}
+
+	/**
+	 * The plans an account fills for being on the list of people of a school.
+	 *
+	 * @param array<int, array<string, string>> $planes What PlanForm::model() returned as `plans`.
+	 * @return string
+	 */
+	private static function plans( array $planes ): string {
+		if ( array() === $planes ) {
+			return Shell::notice( 'aviso', 'No tiene ningún plan de trabajo que rellenar con esta cuenta. El equipo directivo entra al de su centro desde «Solicitudes de mi centro». Las demás personas lo ven aquí cuando su centro las da de alta en la lista de participantes con este mismo correo.' );
+		}
+		$out = '<ul class="prc-planes">';
+		foreach ( $planes as $plan ) {
+			$out .= '<li><a href="' . esc_url( (string) $plan['url'] ) . '">' . esc_html( (string) $plan['title'] ) . '</a> · ' . esc_html( (string) $plan['centre'] ) . '</li>';
+		}
+		return '<section class="prc-seccion-campos"><p class="prc-intro">Su centro le ha encargado rellenar estos planes de trabajo.</p>' . $out . '</ul></section>';
 	}
 
 	/**
@@ -274,7 +294,7 @@ final class PlanView {
 			<input type="hidden" name="<?php echo esc_attr( ProcedureEditor::FIELD_PROCEDURE ); ?>" value="<?php echo esc_attr( (string) (int) $m['procedure_id'] ); ?>" />
 			<fieldset class="prc-seccion-campos">
 				<legend class="prc-seccion__titulo">Plan de trabajo</legend>
-				<p class="prc-intro">Con el plan encendido, cada centro con solicitud presentada rellena su plan de trabajo: una lista de acciones, cada una con los campos de abajo. Lo escriben las cuentas del centro; cada cambio queda en el historial de la acción, con quién y cuándo.</p>
+				<p class="prc-intro">Con el plan encendido, cada centro con solicitud presentada rellena su plan de trabajo: una lista de acciones, cada una con los campos de abajo. Lo escriben las cuentas del centro y, si en la pestaña «Participantes» marca «Rellena el plan de trabajo» en un papel, también las personas que el centro dé de alta con él; cada cambio queda en el historial de la acción, con quién y cuándo.</p>
 				<div class="prc-campo prc-campo--completo"><div class="prc-opciones prc-opciones--vertical"><div class="prc-opcion">
 					<input type="checkbox" id="<?php echo esc_attr( PlanPanel::FIELD_ENABLED ); ?>" name="<?php echo esc_attr( PlanPanel::FIELD_ENABLED ); ?>" value="1"<?php checked( ! empty( $p['enabled'] ) ); ?> />
 					<label for="<?php echo esc_attr( PlanPanel::FIELD_ENABLED ); ?>">Pedir a cada centro un plan de trabajo</label>

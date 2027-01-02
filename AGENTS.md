@@ -125,7 +125,7 @@ src/Prc/
 ├── Access/CentreScope.php                  De qué centro es la persona y con qué códigos solicita (fail-closed)
 ├── Access/ObserverScope.php                Zonas de quien consulta, sus centros del catálogo y lo que nunca se enseña
 ├── Access/ProcedureAccess.php              Único guardián: caps, ámbito, centro, zona, map_meta_cap, pre_get_posts
-├── Access/SiteRest.php                     Lo del aplicativo que no cuentan las rutas REST del sitio: cuentas, oEmbed y búsqueda (ADR-0053)
+├── Access/SiteRest.php                     Lo del aplicativo que no cuentan las rutas REST del sitio: cuentas, oEmbed y búsqueda (ADR-0053); y que nadie se cambie el correo por ellas (ADR-0056)
 ├── Access/ApplicationActions.php           Retirar, restaurar, prórroga y en nombre de un centro: las reglas que resuelve map_meta_cap (ADR-0044)
 ├── Access/ProcedureDeletion.php           Quién borra un procedimiento y cuándo: borrador sin solicitudes; delete_post en map_meta_cap (ADR-0007)
 ├── Meta/ProcedureMetaRegistration.php      register_post_meta con tipo, sanitize y auth_callback
@@ -186,7 +186,7 @@ src/Prc/
 ├── PublicFront/ReceiptSignature.php       Firma del justificante: la subida o lo de AutoFirma, el almacén y la descarga; quién, en ProcedureAccess (ADR-0049)
 ├── PublicFront/View/ReceiptSignatureView.php Pinta la sección de la firma en la solicitud
 ├── PublicFront/PeopleForm.php              La sección «Participantes» de la solicitud y su POST
-├── PublicFront/PlanForm.php                [prc_plan]: la pantalla del plan de trabajo de una solicitud y su POST
+├── PublicFront/PlanForm.php                [prc_plan]: la pantalla del plan de trabajo de una solicitud y su POST; sin solicitud, los planes que la cuenta rellena por la lista
 ├── PublicFront/View/MyCentreView.php       Pinta «Mi centro»
 ├── PublicFront/MyCentre.php                [prc_mine]
 ├── PublicFront/ObserveSettings.php         El panel «Consulta» del taller: qué enseña la consulta (ADR-0043)
@@ -478,6 +478,16 @@ versionaría y falla con el motivo escrito. Las reglas genéricas están en
   meta revisada (`removed`), nunca `wp_trash_post()`: la papelera del núcleo
   se vacía sola y no deja revisión. Sus campos son preguntas sin «Archivo», y
   no llevan datos de personas.
+- **La lista de personas da un solo permiso, y solo sobre el plan**
+  (ADR-0056): la cuenta cuyo correo está en una fila con un papel marcado
+  «Rellena el plan de trabajo» lee y escribe el plan de esa solicitud, sin
+  ninguna capacidad. Lo decide `ProcedureAccess::fills_plan()`, que solo
+  llaman `can_view_plan()` y `why_not_plan()`: **no se añade a
+  `can_view_application()` ni a ninguna otra regla**, y nada más se abre por
+  estar en la lista. Vale lo que diga la lista al preguntar; no se copia a la
+  cuenta. La regla descansa en que nadie se pone un correo que no es suyo:
+  por eso `Access/SiteRest::email()` cierra el cambio de correo por la REST, y
+  no se quita.
 - **Una solicitud se retira, no se borra** (ADR-0044): quien solicita la
   envía a la papelera en plazo o en su prórroga; quien revisa, con motivo. Se
   restaura desde «Retiradas» si el centro no tiene otra. Ningún borrado

@@ -153,7 +153,7 @@ Páginas de WordPress con un shortcode cada una, pintadas enteras por código
 | `/editar-procedimiento/` | `prc_manager` | El taller: paneles **Datos**, **Campos adicionales**, **Participantes**, **Plan de trabajo**, **Entregas**, **Enlaces**, **Solicitudes** y **Publicación** |
 | `/solicitud/` | `prc_school_head` | El formulario de solicitud del centro, o la solicitud presentada con su estado y la nota de revisión |
 | `/mi-centro/` | `prc_school_head` | «Solicitudes de mi centro» (para el profesorado, «Mis solicitudes») |
-| `/plan-de-trabajo/` | `prc_school_head` | El plan de trabajo de una solicitud, donde el procedimiento lo pide: la lista de acciones, añadir, editar y quitar, y el historial de cada una. Quien revisa lo lee |
+| `/plan-de-trabajo/` | `prc_school_head`, y las personas de la lista de participantes con un papel que lo rellene | El plan de trabajo de una solicitud, donde el procedimiento lo pide: la lista de acciones, añadir, editar y quitar, y el historial de cada una. Quien revisa lo lee. Sin `?solicitud=`, los planes que la cuenta rellena por estar en la lista de un centro (ADR-0056) |
 
 ## Requisitos
 
@@ -205,7 +205,7 @@ contraseña es `password` en todos.
 | `editor-ambito2` | `editor` | Ámbito 2 y descendientes |
 | `direccion` | `prc_school_head` | Un centro del catálogo inventado |
 | `direccion2` | `prc_school_head` | Otro centro |
-| `profesor` | `prc_teacher` | Del centro de `direccion`, por el que no solicita: lo suyo es una solicitud individual de ejemplo |
+| `profesor` | `prc_teacher` | Del centro de `direccion`, por el que no solicita: lo suyo es una solicitud individual de ejemplo. Y está en la lista de participantes de ese centro en «Escuelas Promotoras de Salud» y en la «Red de Centros de Ejemplo» del curso pasado, con un papel que rellena el plan de trabajo: le sale «Planes de trabajo» en el menú, con los dos |
 | `consulta` | `prc_observer` | Una zona del catálogo inventado: consulta, en solo lectura, las solicitudes de sus centros |
 
 Flujo sugerido: entra como `editor-ambito1` y `editor-ambito2` y comprueba que
@@ -219,6 +219,14 @@ sirven para comprobar la compatibilidad del rol anterior.
 
 Para cambiar de usuario sin cerrar sesión, **WPFront User Role Editor** (menú
 «Switch To» en Usuarios), igual que en producción.
+
+Entre los procedimientos de demostración hay una **«Red de Centros de
+Ejemplo» en sus dos cursos**, con ejes, lista de participantes y plan de
+trabajo. La del curso pasado tiene la inscripción cerrada y a los dos centros
+admitidos: `direccion` ya tiene acciones en su plan, y `profesor`, que
+coordina un eje en ese centro, lo rellena con su cuenta. La de este curso está
+abierta y `direccion` no la ha solicitado, así que sirve para probar la
+inscripción desde el principio.
 
 ## Comandos
 

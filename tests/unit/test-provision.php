@@ -7,11 +7,15 @@
 
 use Prc\Access\CentreScope;
 use Prc\Access\ProcedureAccess;
+use Prc\Domain\PeopleSpec;
 use Prc\Domain\ProcedureState;
 use Prc\Meta\ApplicationMetaKeys;
 use Prc\Meta\ProcedureMetaKeys;
 use Prc\PostType\ApplicationPostType;
 use Prc\PostType\ProcedurePostType;
+use Prc\PublicFront\Applications;
+use Prc\PublicFront\People;
+use Prc\PublicFront\Plan;
 use Prc\PublicFront\Shell;
 use Prc\Taxonomy\ProcedureTaxonomies;
 
@@ -156,6 +160,73 @@ class Test_Provision extends WP_UnitTestCase {
 		$this->assertSame( array(), array_diff( $esperados, $estados ), 'hay al menos un procedimiento por estado derivado' );
 
 		$this->assertSame( array(), array_diff( array( 'text', 'single', 'multiple', 'yesno' ), $tipos ), 'hay preguntas de los cuatro tipos' );
+	}
+
+	/**
+	 * Una red de ejemplo en sus dos cursos: la del anterior, cerrada y con el
+	 * plan de trabajo en marcha; la de este, con la inscripción abierta.
+	 */
+	public function test_the_demo_network_is_closed_last_course_and_open_this_one() {
+		$este     = prc_demo_course( ProcedureState::today() );
+		$anterior = ( (int) $este - 1 ) . '-' . (int) $este;
+		$redes    = array(
+			'red-de-centros-de-ejemplo-curso-anterior' => array( ProcedureMetaKeys::STATE_CLOSED, $anterior ),
+			'red-de-centros-de-ejemplo'                => array( ProcedureMetaKeys::STATE_OPEN, $este ),
+		);
+		$ids      = array();
+		foreach ( $redes as $slug => list( $estado, $curso ) ) {
+			$post = get_page_by_path( $slug, OBJECT, ProcedurePostType::POST_TYPE );
+			$this->assertInstanceOf( WP_Post::class, $post, $slug );
+			$ids[] = (int) $post->ID;
+			$this->assertSame( $estado, ProcedureState::of_post( $post->ID ), $slug );
+			$this->assertSame( array( $curso ), wp_get_object_terms( $post->ID, ProcedureTaxonomies::COURSE, array( 'fields' => 'slugs' ) ), $slug );
+			$this->assertStringContainsString( $curso, $post->post_title, $slug );
+			$this->assertTrue( Plan::spec( $post->ID )['enabled'], $slug );
+			$this->assertNotSame( array(), PeopleSpec::plan_roles( People::spec( $post->ID ) ), $slug );
+			$this->assertNotSame( array(), Plan::groups( $post->ID ), 'Cada acción del plan va en un eje.' );
+		}
+		list( $cerrada, $abierta ) = $ids;
+
+		// El curso pasado ya se está trabajando: la persona docente coordina
+		// un eje en un centro, entra por la lista y encuentra acciones.
+		$profesor = (int) get_user_by( 'login', 'profesor' )->ID;
+		$suyos    = array_values(
+			array_filter(
+				Plan::by_list( $profesor ),
+				static function ( int $id ) use ( $cerrada ): bool {
+					return (int) wp_get_post_parent_id( $id ) === $cerrada;
+				}
+			)
+		);
+		$this->assertCount( 1, $suyos );
+		$this->assertTrue( user_can( $profesor, ProcedureAccess::CAP_EDIT_PLAN, $suyos[0] ) );
+		$this->assertCount( 2, Plan::items( $suyos[0] ) );
+
+		// Repetir la provisión no repite las acciones.
+		$this->provision();
+		$this->assertCount( 2, Plan::items( $suyos[0] ) );
+
+		// La de este curso está por solicitar para el primer centro.
+		$this->assertNull( Applications::find( $abierta, '90000001' ) );
+	}
+
+	/**
+	 * Si la lista de participantes de una solicitud no se guarda, la provisión
+	 * se cae: no termina en verde con una cuenta que no entra a su plan.
+	 */
+	public function test_provisioning_stops_when_a_list_of_people_is_not_saved() {
+		delete_post_meta_by_key( ApplicationMetaKeys::PEOPLE );
+		add_filter(
+			'update_post_metadata',
+			static function ( $check, $id, $key ) {
+				return ApplicationMetaKeys::PEOPLE === $key ? false : $check;
+			},
+			10,
+			3
+		);
+
+		$this->expectException( RuntimeException::class );
+		$this->provision();
 	}
 
 	/**

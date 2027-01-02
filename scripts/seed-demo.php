@@ -114,11 +114,90 @@ if ( ! function_exists( 'prc_demo_day' ) ) {
 	/**
 	 * A day relative to today, in the site timezone.
 	 *
-	 * @param int $days Offset in days (negative for the past).
+	 * @param int $days  Offset in days (negative for the past).
+	 * @param int $years Offset in years: -1 is the same day of last year, which is always last course.
 	 * @return string Y-m-d.
 	 */
-	function prc_demo_day( int $days ): string {
-		return gmdate( 'Y-m-d', strtotime( current_time( 'Y-m-d' ) . ' ' . $days . ' days' ) );
+	function prc_demo_day( int $days, int $years = 0 ): string {
+		return gmdate( 'Y-m-d', strtotime( current_time( 'Y-m-d' ) . sprintf( ' %+d years %+d days', $years, $days ) ) );
+	}
+}
+
+if ( ! function_exists( 'prc_demo_network' ) ) {
+	/**
+	 * What the two courses of the demo network share: the list of people, with
+	 * its lines of work as groups, and the fields of the work plan.
+	 *
+	 * Quien coordina rellena el plan con su cuenta (ADR-0056), y cada acción
+	 * del plan va en uno de los ejes (ADR-0055).
+	 *
+	 * @return array<string, mixed> Procedure meta.
+	 */
+	function prc_demo_network(): array {
+		return array(
+			'prc_contact_emails' => array( 'red@example.org' ),
+			'prc_ownership'      => array( 'public', 'private' ),
+			'prc_people_spec'    => array(
+				'enabled' => true,
+				'roles'   => array(
+					array(
+						'key'        => 'r1',
+						'label'      => 'Coordinación del centro',
+						'fills_plan' => true,
+					),
+					array(
+						'key'         => 'r2',
+						'label'       => 'Coordinación de eje',
+						'needs_group' => true,
+						'fills_plan'  => true,
+					),
+					array(
+						'key'         => 'r3',
+						'label'       => 'Profesorado participante',
+						'needs_group' => true,
+					),
+				),
+				'groups'  => array(
+					array(
+						'key'   => 'g1',
+						'label' => 'Eje 1: Ciencia en el aula',
+					),
+					array(
+						'key'   => 'g2',
+						'label' => 'Eje 2: Lectura',
+					),
+					array(
+						'key'   => 'g3',
+						'label' => 'Eje 3: Convivencia',
+					),
+				),
+				'max'     => 30,
+			),
+			'prc_plan_spec'      => array(
+				'enabled' => true,
+				'fields'  => array(
+					array(
+						'key'      => 'q1',
+						'label'    => 'Acción',
+						'help'     => 'Qué se va a hacer, en una frase.',
+						'type'     => 'text',
+						'required' => true,
+					),
+					array(
+						'key'      => 'q2',
+						'label'    => 'Trimestre',
+						'type'     => 'single',
+						'required' => true,
+						'choices'  => array( 'Primero', 'Segundo', 'Tercero' ),
+					),
+					array(
+						'key'   => 'q3',
+						'label' => 'Alumnado participante',
+						'type'  => 'number',
+					),
+				),
+			),
+		);
 	}
 }
 
@@ -300,6 +379,23 @@ if ( ! function_exists( 'prc_demo_procedures' ) ) {
 							'closes_at' => prc_demo_day( 30 ),
 						),
 					),
+					// La coordinación del plan entra con su cuenta: la de
+					// `profesor`, que el centro tiene en su lista (ADR-0056).
+					'prc_people_spec'          => array(
+						'enabled' => true,
+						'roles'   => array(
+							array(
+								'key'        => 'r1',
+								'label'      => 'Coordinación del plan',
+								'fills_plan' => true,
+							),
+							array(
+								'key'   => 'r2',
+								'label' => 'Profesorado participante',
+							),
+						),
+						'max'     => 20,
+					),
 					// Pide plan de trabajo: el centro lo rellena desde
 					// «Solicitudes de mi centro» (ADR-0055).
 					'prc_plan_spec'            => array(
@@ -328,7 +424,133 @@ if ( ! function_exists( 'prc_demo_procedures' ) ) {
 					),
 				),
 				'applications' => array(
-					'direccion' => array( 'state' => 'admitted' ),
+					'direccion' => array(
+						'state'  => 'admitted',
+						'people' => array(
+							array(
+								'id'      => 'demo00000001',
+								'name'    => 'Docente',
+								'surname' => 'de Ejemplo',
+								'dni'     => '12345678Z',
+								'email'   => 'profesor@example.org',
+								'phone'   => '',
+								'role'    => 'r1',
+								'group'   => '',
+							),
+						),
+					),
+				),
+			),
+			// Una red con ejes, en sus dos cursos: la del curso pasado, con la
+			// inscripción cerrada y el plan de trabajo en marcha, y la de
+			// este, abierta. El curso se dice aparte: en septiembre, la fecha
+			// de apertura de la abierta caería todavía en el curso anterior.
+			array(
+				'slug'         => 'red-de-centros-de-ejemplo-curso-anterior',
+				'title'        => 'Red de Centros de Ejemplo ' . prc_demo_course( prc_demo_day( 0, -1 ) ),
+				'author'       => 'gestion',
+				'areas'        => array( 'subambito-1a' ),
+				'status'       => 'publish',
+				'course'       => prc_demo_course( prc_demo_day( 0, -1 ) ),
+				'meta'         => prc_demo_network() + array(
+					'prc_opens_at'       => prc_demo_day( 0, -1 ),
+					'prc_closes_at'      => prc_demo_day( 20, -1 ),
+					'prc_header_color'   => 'indigo',
+					'prc_resolution_url' => 'https://www.example.org/red/resolucion.pdf',
+				),
+				'applications' => array(
+					'direccion'  => array(
+						'state'  => 'admitted',
+						// `profesor` coordina un eje: le sale el plan en el menú.
+						'people' => array(
+							array(
+								'id'      => 'demo00000002',
+								'name'    => 'Docente',
+								'surname' => 'de Ejemplo',
+								'dni'     => '12345678Z',
+								'email'   => 'profesor@example.org',
+								'phone'   => '',
+								'role'    => 'r2',
+								'group'   => 'g1',
+							),
+							array(
+								'id'      => 'demo00000003',
+								'name'    => 'Persona',
+								'surname' => 'Coordinadora de Ejemplo',
+								'dni'     => '00000000T',
+								'email'   => 'coordinacion.uno@example.org',
+								'phone'   => '',
+								'role'    => 'r1',
+								'group'   => '',
+							),
+						),
+						'plan'   => array(
+							array(
+								'group'   => 'g1',
+								'answers' => array(
+									'q1' => 'Feria de ciencia del centro',
+									'q2' => 'Segundo',
+									'q3' => '120',
+								),
+							),
+							array(
+								'group'   => 'g2',
+								'answers' => array(
+									'q1' => 'Club de lectura en los recreos',
+									'q2' => 'Primero',
+									'q3' => '45',
+								),
+							),
+						),
+					),
+					// Su coordinación no tiene cuenta con ese correo: el plan
+					// lo rellena el equipo directivo.
+					'direccion2' => array(
+						'state'  => 'admitted',
+						'people' => array(
+							array(
+								'id'      => 'demo00000004',
+								'name'    => 'Otra Persona',
+								'surname' => 'Coordinadora de Ejemplo',
+								'dni'     => '11111111H',
+								'email'   => 'coordinacion.dos@example.org',
+								'phone'   => '',
+								'role'    => 'r1',
+								'group'   => '',
+							),
+						),
+					),
+				),
+			),
+			array(
+				'slug'         => 'red-de-centros-de-ejemplo',
+				'title'        => 'Red de Centros de Ejemplo ' . prc_demo_course( prc_demo_day( 0 ) ),
+				'author'       => 'gestion',
+				'areas'        => array( 'subambito-1a' ),
+				'status'       => 'publish',
+				'course'       => prc_demo_course( prc_demo_day( 0 ) ),
+				'meta'         => prc_demo_network() + array(
+					'prc_opens_at'     => prc_demo_day( -5 ),
+					'prc_closes_at'    => prc_demo_day( 25 ),
+					'prc_header_color' => 'azul',
+					'prc_questions'    => array(
+						array(
+							'key'      => 'q1',
+							'label'    => 'Ejes en los que participa el centro',
+							'help'     => 'Marque al menos uno. Después se da de alta a quien coordina cada eje en «Participantes».',
+							'type'     => 'multiple',
+							'required' => true,
+							'choices'  => array( 'Eje 1: Ciencia en el aula', 'Eje 2: Lectura', 'Eje 3: Convivencia' ),
+						),
+					),
+					'prc_commitments'  => 'El centro se compromete a rellenar el plan de trabajo de la red durante el curso y a presentar su memoria final.',
+				),
+				// El primer centro no ha solicitado: es el que se usa para probar la inscripción.
+				'applications' => array(
+					'direccion2' => array(
+						'state'   => 'submitted',
+						'answers' => array( 'q1' => array( 'Eje 2: Lectura' ) ),
+					),
 				),
 			),
 			array(
@@ -569,7 +791,7 @@ if ( ! function_exists( 'prc_seed_procedure' ) ) {
 			$ambitos[] = prc_demo_term( 'prc_area', $slug );
 		}
 		wp_set_object_terms( $root, $ambitos, 'prc_area' );
-		wp_set_object_terms( $root, array( prc_demo_term( 'prc_course', prc_demo_course( (string) $procedure['meta']['prc_opens_at'] ) ) ), 'prc_course' );
+		wp_set_object_terms( $root, array( prc_demo_term( 'prc_course', (string) ( $procedure['course'] ?? prc_demo_course( (string) $procedure['meta']['prc_opens_at'] ) ) ) ), 'prc_course' );
 
 		$creadas = 0;
 		foreach ( $procedure['applications'] as $login => $application ) {
@@ -722,8 +944,56 @@ if ( ! function_exists( 'prc_seed_application' ) ) {
 		foreach ( $meta as $clave => $valor ) {
 			update_post_meta( $id, $clave, $valor );
 		}
+		// La lista de participantes solo se siembra una vez: reponerla se
+		// llevaría a quien se haya dado de alta probando.
+		if ( isset( $application['people'] ) && ! metadata_exists( 'post', $id, 'prc_people' ) && false === update_post_meta( $id, 'prc_people', $application['people'] ) ) {
+			throw new RuntimeException( esc_html( "No se pudo guardar la lista de participantes de «{$login}»." ) );
+		}
+		prc_seed_plan( $id, (int) $user->ID, (array) ( $application['plan'] ?? array() ) );
 
 		return $nuevo;
+	}
+}
+
+if ( ! function_exists( 'prc_seed_plan' ) ) {
+	/**
+	 * Add the demo actions to the work plan of an application that has none.
+	 *
+	 * Las escribe su centro por donde las escribe la pantalla, así que cada
+	 * una nace con su historial (ADR-0055). Solo en un plan sin ninguna
+	 * acción, ni quitada: reponerlas pisaría lo que alguien haya probado.
+	 *
+	 * @param int                              $application_id Application post ID.
+	 * @param int                              $user_id        Account of the school that writes them.
+	 * @param array<int, array<string, mixed>> $actions        Each with its `group` and `answers`.
+	 * @return void
+	 * @throws RuntimeException If an action is refused.
+	 */
+	function prc_seed_plan( int $application_id, int $user_id, array $actions ): void {
+		$hay = get_posts(
+			array(
+				'post_type'   => 'prc_plan_item',
+				'post_parent' => $application_id,
+				'post_status' => 'any',
+				'numberposts' => 1,
+				'fields'      => 'ids',
+			)
+		);
+		if ( array() === $actions || array() !== $hay ) {
+			return;
+		}
+		$antes = get_current_user_id();
+		wp_set_current_user( $user_id );
+		try {
+			foreach ( $actions as $action ) {
+				$res = \Prc\PublicFront\Plan::add( $application_id, $action );
+				if ( ! $res['ok'] ) {
+					throw new RuntimeException( esc_html( "No se pudo sembrar el plan de la solicitud {$application_id}: " . $res['error'] ) );
+				}
+			}
+		} finally {
+			wp_set_current_user( $antes );
+		}
 	}
 }
 

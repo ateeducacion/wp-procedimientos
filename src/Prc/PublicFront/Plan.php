@@ -10,6 +10,7 @@ namespace Prc\PublicFront;
 use Prc\Access\ProcedureAccess;
 use Prc\Domain\ApplicationInput;
 use Prc\Domain\PlanSpec;
+use Prc\Meta\ApplicationMetaKeys;
 use Prc\Meta\ProcedureMetaKeys;
 use Prc\PostType\ApplicationPostType;
 use Prc\PostType\PlanItemPostType;
@@ -321,6 +322,55 @@ final class Plan {
 			$antes = $fila;
 		}
 		return array_reverse( $out );
+	}
+
+	/**
+	 * The applications whose plan an account reads for being on their list of
+	 * people, newest first (ADR-0056).
+	 *
+	 * La consulta solo trae candidatas —la lista nombra ese correo—; quién
+	 * entra lo decide el guardián, una a una.
+	 *
+	 * @param int $user_id User ID.
+	 * @return int[]
+	 */
+	public static function by_list( int $user_id ): array {
+		$busca = array( 'relation' => 'OR' );
+		foreach ( ProcedureAccess::account_emails( $user_id ) as $correo ) {
+			$busca[] = array(
+				'key'     => ApplicationMetaKeys::PEOPLE,
+				// La lista se guarda serializada: cada correo va entre comillas.
+				'value'   => '"' . $correo . '"',
+				'compare' => 'LIKE',
+			);
+		}
+		if ( 1 === count( $busca ) ) {
+			return array();
+		}
+		// ponytail: un LIKE sobre la lista serializada recorre las de todas las
+		// solicitudes, y cada una que nombra el correo se comprueba después,
+		// sin tope: uno puesto antes de comprobar escondería un plan detrás de
+		// las listas que no cuentan. Si pesa, una meta por correo en la
+		// solicitud, escrita con la lista y solo para los papeles que rellenan.
+		$ids = get_posts(
+			array(
+				'post_type'   => ApplicationPostType::POST_TYPE,
+				'post_status' => 'publish',
+				'numberposts' => -1,
+				'fields'      => 'ids',
+				'orderby'     => 'date',
+				'order'       => 'DESC',
+				'meta_query'  => $busca, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- no hay otra forma de saber en qué listas está un correo.
+			)
+		);
+		return array_values(
+			array_filter(
+				array_map( 'intval', $ids ),
+				static function ( int $id ) use ( $user_id ): bool {
+					return ProcedureAccess::fills_plan( $user_id, $id ) && ProcedureAccess::can_view_plan( $user_id, $id );
+				}
+			)
+		);
 	}
 
 	/**

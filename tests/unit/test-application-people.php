@@ -36,11 +36,13 @@ class Test_Application_People extends WP_UnitTestCase {
 							'key'         => 'r1',
 							'label'       => 'Coordinación',
 							'needs_group' => false,
+							'fills_plan'  => false,
 						),
 						array(
 							'key'         => 'r2',
 							'label'       => 'Participante',
 							'needs_group' => true,
+							'fills_plan'  => false,
 						),
 					),
 					'role_seq'         => 2,
@@ -123,11 +125,13 @@ class Test_Application_People extends WP_UnitTestCase {
 					'key'         => 'r1',
 					'label'       => 'Coordinación',
 					'needs_group' => false,
+					'fills_plan'  => false,
 				),
 				array(
 					'key'         => 'r2',
 					'label'       => 'Participante',
 					'needs_group' => true,
+					'fills_plan'  => false,
 				),
 			),
 			$spec['roles']
@@ -160,11 +164,13 @@ class Test_Application_People extends WP_UnitTestCase {
 						'key'         => 'r1',
 						'label'       => 'Coordinación',
 						'needs_group' => false,
+						'fills_plan'  => false,
 					),
 					array(
 						'key'         => 'r2',
 						'label'       => 'Participante',
 						'needs_group' => true,
+						'fills_plan'  => false,
 					),
 				),
 				$res['spec']['roles'],
@@ -194,6 +200,94 @@ class Test_Application_People extends WP_UnitTestCase {
 		);
 		$this->assertSame( array( 'B' ), array_column( $res['spec']['roles'], 'label' ) );
 		$this->assertSame( array( true ), array_column( $res['spec']['roles'], 'needs_group' ) );
+	}
+
+	/**
+	 * Dejar en blanco la primera fila —quitar el primer papel— no descoloca
+	 * las casillas de los demás: cada papel se queda con la suya.
+	 */
+	public function test_a_blank_first_row_does_not_shift_the_plan_marks() {
+		$antes = PeopleSpec::sanitize(
+			array(
+				'enabled'  => true,
+				'roles'    => array(
+					array(
+						'key'   => 'r1',
+						'label' => 'Apoyo',
+					),
+					array(
+						'key'        => 'r2',
+						'label'      => 'Coordinación',
+						'fills_plan' => true,
+					),
+					array(
+						'key'   => 'r3',
+						'label' => 'Participante',
+					),
+				),
+				'role_seq' => 3,
+			)
+		);
+		$res   = PeopleSpec::from_input(
+			array(
+				'enabled' => true,
+				'roles'   => "\nCoordinación general\nParticipante",
+				'plan'    => array( false, true, false ),
+			),
+			$antes
+		);
+		$this->assertSame( '', $res['error'] );
+		$this->assertSame(
+			array(
+				'Coordinación general' => true,
+				'Participante'         => false,
+			),
+			array_column( $res['spec']['roles'], 'fills_plan', 'label' )
+		);
+		// Y el papel renombrado en su misma fila conserva su clave.
+		$this->assertSame( array( 'r2', 'r3' ), array_column( $res['spec']['roles'], 'key' ) );
+	}
+
+	/**
+	 * Qué papeles rellenan el plan de trabajo llega aparte del texto, por la
+	 * posición de su línea: en el rótulo no hay ninguna marca que lo diga.
+	 */
+	public function test_the_plan_mark_says_which_roles_fill_the_plan() {
+		$res = PeopleSpec::from_input(
+			array(
+				'enabled' => true,
+				'roles'   => "Coordinación general\n\nCoordinación de eje | grupo\nParticipante | grupo",
+				'groups'  => 'Eje 1',
+				// La segunda línea está en blanco: no es un papel, y no descoloca a las demás.
+				'plan'    => array(
+					0 => '1',
+					1 => '1',
+					2 => '1',
+				),
+			),
+			PeopleSpec::sanitize( array() )
+		);
+		$this->assertSame( '', $res['error'] );
+		$spec = $res['spec'];
+		$this->assertSame( array( true, true, false ), array_column( $spec['roles'], 'fills_plan' ) );
+		$this->assertSame( array( false, true, true ), array_column( $spec['roles'], 'needs_group' ) );
+		$this->assertSame( array( 'r1', 'r2' ), PeopleSpec::plan_roles( $spec ) );
+		$this->assertSame( "Coordinación general\nCoordinación de eje | grupo\nParticipante | grupo", PeopleSpec::roles_text( $spec ) );
+
+		// Con la lista apagada nadie rellena el plan por ella.
+		$this->assertSame( array(), PeopleSpec::plan_roles( array( 'enabled' => false ) + $spec ) );
+
+		// Un rótulo que acaba en «| plan» es un rótulo: sin la casilla, no rellena nada.
+		$literal = PeopleSpec::from_input(
+			array(
+				'enabled' => true,
+				'roles'   => 'Coordinación | plan',
+			),
+			PeopleSpec::sanitize( array() )
+		)['spec'];
+		$this->assertSame( 'Coordinación | plan', $literal['roles'][0]['label'] );
+		$this->assertSame( array(), PeopleSpec::plan_roles( $literal ) );
+		$this->assertSame( 'Coordinación | plan', PeopleSpec::roles_text( $literal ) );
 	}
 
 	/**

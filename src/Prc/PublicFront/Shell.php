@@ -505,6 +505,15 @@ final class Shell {
 				'url'   => self::url( 'mine' ),
 			);
 		}
+		// Quien rellena el plan de trabajo de algún centro por estar en su
+		// lista de participantes (ADR-0056). Con uno solo, va derecho a él.
+		$planes = Plan::by_list( $user_id );
+		if ( array() !== $planes ) {
+			$out['plan'] = array(
+				'label' => 1 === count( $planes ) ? 'Plan de trabajo' : 'Planes de trabajo',
+				'url'   => 1 === count( $planes ) ? PlanForm::url( $planes[0] ) : self::url( 'plan' ),
+			);
+		}
 		// La consulta de solo lectura: quien consulta una zona y quien
 		// gestiona, que ve la de sus procedimientos entera (ADR-0043).
 		if ( ProcedureAccess::can_observe( $user_id ) ) {
@@ -815,6 +824,9 @@ final class Shell {
 		// entrada directa, con el mismo nombre que el título de la pantalla.
 		if ( isset( $secciones['mine'] ) ) {
 			$menu[] = self::entry( $secciones['mine']['label'], $secciones['mine']['url'], 'mine' === $activa );
+		}
+		if ( isset( $secciones['plan'] ) ) {
+			$menu[] = self::entry( $secciones['plan']['label'], $secciones['plan']['url'], 'plan' === $activa );
 		}
 
 		// «Administrar»: crear y gestionar. El editor no es una sección con

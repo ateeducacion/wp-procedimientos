@@ -377,30 +377,37 @@ final class PeopleView {
 
 	/**
 	 * The roles of the workshop panel: one row each, with «Exige indicar el
-	 * grupo», and two blank rows to add more.
+	 * grupo» and «Rellena el plan de trabajo», and two blank rows to add more.
 	 *
 	 * @param array<string, mixed> $p The panel model.
 	 * @return string
 	 */
 	private static function role_rows( array $p ): string {
-		$max   = (int) ( $p['max_roles'] ?? 0 );
-		$filas = array_slice( (array) ( $p['role_rows'] ?? array() ), 0, $max );
-		$vacia = array(
+		$max    = (int) ( $p['max_roles'] ?? 0 );
+		$filas  = array_slice( (array) ( $p['role_rows'] ?? array() ), 0, $max );
+		$vacia  = array(
 			'label'       => '',
 			'needs_group' => false,
+			'fills_plan'  => false,
 		);
-		$filas = array_merge( $filas, array_fill( 0, max( 0, min( 2, $max - count( $filas ) ) ), $vacia ) );
-		$out   = '<fieldset class="prc-campo prc-campo--completo prc-papeles"><legend class="prc-campo__etiqueta">Papeles</legend>'
-			. '<p class="prc-campo__ayuda" id="prc-people-roles-ayuda">' . esc_html( sprintf( 'Uno por fila, hasta %d; por ejemplo «Coordinación general» y, en otra fila, «Coordinación de eje» con «Exige indicar el grupo» marcada. Para quitar uno, deje su nombre en blanco; cambiarle el nombre no cambia a nadie de papel.', $max ) ) . '</p>';
+		$marcas = array(
+			'grupo' => array( PeopleSpecPanel::FIELD_ROLE_GROUP, 'needs_group', 'Exige indicar el grupo' ),
+			'plan'  => array( PeopleSpecPanel::FIELD_ROLE_PLAN, 'fills_plan', 'Rellena el plan de trabajo' ),
+		);
+		$filas  = array_merge( $filas, array_fill( 0, max( 0, min( 2, $max - count( $filas ) ) ), $vacia ) );
+		$out    = '<fieldset class="prc-campo prc-campo--completo prc-papeles"><legend class="prc-campo__etiqueta">Papeles</legend>'
+			. '<p class="prc-campo__ayuda" id="prc-people-roles-ayuda">' . esc_html( sprintf( 'Uno por fila, hasta %d; por ejemplo «Coordinación general» y, en otra fila, «Coordinación de eje» con «Exige indicar el grupo» marcada. Para quitar uno, deje su nombre en blanco; cambiarle el nombre no cambia a nadie de papel. Con «Rellena el plan de trabajo», las personas de ese papel entran con su cuenta —la del correo con que el centro las dio de alta— y rellenan el plan de su centro, si el procedimiento lo pide; no ven la solicitud ni la lista.', $max ) ) . '</p>';
 		foreach ( $filas as $i => $fila ) {
 			$id   = 'prc-people-role-' . $i;
 			$out .= '<div class="prc-papel">'
 				. '<label class="screen-reader-text" for="' . esc_attr( $id ) . '">' . esc_html( 'Papel ' . ( $i + 1 ) ) . '</label>'
-				. '<input class="prc-control" type="text" id="' . esc_attr( $id ) . '" name="' . esc_attr( PeopleSpecPanel::FIELD_ROLES . '[' . $i . ']' ) . '" value="' . esc_attr( (string) $fila['label'] ) . '" aria-describedby="prc-people-roles-ayuda" />'
-				. '<span class="prc-opcion"><input type="checkbox" id="' . esc_attr( $id . '-grupo' ) . '" name="' . esc_attr( PeopleSpecPanel::FIELD_ROLE_GROUP . '[' . $i . ']' ) . '" value="1"' . checked( ! empty( $fila['needs_group'] ), true, false ) . ' />'
-				// El nombre propio de cada casilla: sin él, un lector de pantalla oye N iguales.
-				. '<label for="' . esc_attr( $id . '-grupo' ) . '"><span class="screen-reader-text">' . esc_html( 'Papel ' . ( $i + 1 ) . ': ' ) . '</span>Exige indicar el grupo</label></span>'
-				. '</div>';
+				. '<input class="prc-control" type="text" id="' . esc_attr( $id ) . '" name="' . esc_attr( PeopleSpecPanel::FIELD_ROLES . '[' . $i . ']' ) . '" value="' . esc_attr( (string) $fila['label'] ) . '" aria-describedby="prc-people-roles-ayuda" />';
+			foreach ( $marcas as $sufijo => list( $campo, $clave, $rotulo ) ) {
+				$out .= '<span class="prc-opcion"><input type="checkbox" id="' . esc_attr( $id . '-' . $sufijo ) . '" name="' . esc_attr( $campo . '[' . $i . ']' ) . '" value="1"' . checked( ! empty( $fila[ $clave ] ), true, false ) . ' />'
+					// El nombre propio de cada casilla: sin él, un lector de pantalla oye N iguales.
+					. '<label for="' . esc_attr( $id . '-' . $sufijo ) . '"><span class="screen-reader-text">' . esc_html( 'Papel ' . ( $i + 1 ) . ': ' ) . '</span>' . esc_html( $rotulo ) . '</label></span>';
+			}
+			$out .= '</div>';
 		}
 		return $out . '</fieldset>';
 	}

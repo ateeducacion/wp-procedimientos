@@ -590,6 +590,30 @@ class Test_Shell extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Quien entra sin ningún perfil del aplicativo —alguien de la lista de
+	 * participantes que rellena el plan— ve con qué cuenta está y cómo salir.
+	 * No tiene barra de WordPress, así que sin esto no hay forma de cambiar de
+	 * cuenta en un ordenador compartido.
+	 */
+	public function test_an_account_without_a_profile_still_sees_who_it_is_and_the_way_out() {
+		$persona = (int) self::factory()->user->create(
+			array(
+				'role'         => 'subscriber',
+				'display_name' => 'Nora Ejemplo',
+			)
+		);
+		$this->acting_as( $persona );
+		$this->assertSame( '', Shell::profile()['role'] );
+
+		$html = Shell::render( 'Plan de trabajo', '', '' );
+
+		$this->assertStringContainsString( 'Nora Ejemplo', $html );
+		$this->assertStringContainsString( '>Salir</a>', $html );
+		$this->assertStringNotContainsString( 'prc-yo-r', $html, 'sin perfil no hay renglones vacíos de perfil y ámbito' );
+		$this->assertStringNotContainsString( '>Acceder<', $html );
+	}
+
+	/**
 	 * Un docente sale como docente y con su centro, no como equipo directivo.
 	 */
 	public function test_a_teacher_is_shown_as_a_teacher_with_their_school() {

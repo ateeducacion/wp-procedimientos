@@ -5,8 +5,10 @@
  * @package Prc
  */
 
+use Prc\Access\CentreScope;
 use Prc\Access\ProcedureAccess;
 use Prc\App;
+use Prc\Domain\CentreCatalog;
 use Prc\PublicFront\ExitSignal;
 use Prc\PublicFront\Shell;
 use Prc\PublicFront\View\ProcedureChrome;
@@ -585,6 +587,40 @@ class Test_Shell extends WP_UnitTestCase {
 		$this->acting_as( $this->administrator() );
 		$this->assertSame( 'Administración', Shell::profile()['role'] );
 		$this->assertSame( 'Todos los ámbitos', Shell::profile()['scope'] );
+	}
+
+	/**
+	 * Un docente sale como docente y con su centro, no como equipo directivo.
+	 */
+	public function test_a_teacher_is_shown_as_a_teacher_with_their_school() {
+		$docente = (int) self::factory()->user->create( array( 'role' => 'prc_teacher' ) );
+		$this->acting_as( $docente );
+		$this->assertSame(
+			array(
+				'role'  => 'Docente',
+				'scope' => '',
+			),
+			Shell::profile(),
+			'sin centro no se le echa en falta: no lo necesita para solicitar'
+		);
+
+		update_user_meta( $docente, CentreScope::meta_key(), 'C0001' );
+		add_filter(
+			'prc_centres',
+			static function (): array {
+				return array(
+					array(
+						'code'      => 'C0001',
+						'name'      => 'Centro de Educación Norte',
+						'ownership' => 'public',
+					),
+				);
+			}
+		);
+		CentreCatalog::flush();
+		$this->assertSame( 'Docente', Shell::profile()['role'] );
+		$this->assertSame( 'Centro de Educación Norte (C0001)', Shell::profile()['scope'] );
+		$this->assertStringContainsString( '>Docente<', Shell::render( 'Procedimientos', '', '' ) );
 	}
 
 	/**

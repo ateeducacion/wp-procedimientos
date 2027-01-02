@@ -74,10 +74,12 @@ if ( ! function_exists( 'prc_demo_accounts' ) ) {
 				'centre' => '90000002',
 				'label'  => 'Dirección 2 (IES Ejemplo Dos)',
 			),
+			// Es del centro de `direccion`, y no por eso solicita por él: una
+			// cuenta docente solicita a título personal (ADR-0037).
 			'profesor'       => array(
 				'role'   => 'prc_teacher',
 				'areas'  => array(),
-				'centre' => '',
+				'centre' => '90000001',
 				'label'  => 'Docente de ejemplo',
 			),
 			'consulta'       => array(

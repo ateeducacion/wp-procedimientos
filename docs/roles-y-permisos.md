@@ -53,7 +53,7 @@ buscar:
 | Los dos roles del entorno local y sus capacidades | `prc_register_roles()`, en `snippets/roles-and-profiles.php` |
 | Los campos «Ámbitos», «Código de centro» y «Zonas de consulta» de la ficha de usuario | El mismo snippet |
 | Quién puede hacer qué con cada procedimiento y cada solicitud | `ProcedureAccess`, en `src/Prc/Access/ProcedureAccess.php` |
-| El código de centro de la persona | `CentreScope::code_for()`, en `src/Prc/Access/CentreScope.php` |
+| De qué centro es la persona y con qué código solicita | `CentreScope::belongs_to()` y `CentreScope::code_for()`, en `src/Prc/Access/CentreScope.php` |
 | Las zonas de quien consulta y sus centros | `ObserverScope::zones_for()` y `ProcedureAccess::observer_codes()`, en `src/Prc/Access/` |
 
 Están separados a propósito: el snippet de roles es un fichero suelto que se
@@ -182,8 +182,8 @@ Tres precisiones sobre WordPress, que es donde se falla:
 
 Es la tabla que hay que poder repetir sin mirarla. «Su ámbito» es la
 intersección entre los ámbitos de la persona (con sus descendientes) y el
-ámbito del procedimiento; «su centro», que el código de centro de la persona
-coincide con `prc_centre_code` de la solicitud.
+ámbito del procedimiento; «su centro», que el código con el que la persona
+solicita coincide con `prc_centre_code` de la solicitud.
 
 | Acción | Quién | Y además |
 |---|---|---|
@@ -269,10 +269,26 @@ de la segunda, porque el `auth_callback` de `register_post_meta()` delega en
 
 El centro de la persona es una **meta de usuario** cuya clave devuelve el
 filtro `prc_centre_code_meta_key` —por defecto `prc_centre_code`—, y el
-aplicativo la lee con `CentreScope::code_for( $user_id )`
+aplicativo la lee solo a través de `CentreScope`
 ([ADR-0016](adr/ADR-0016-el-centro-de-la-persona-es-una-meta-configurable.md)).
 La clave es configurable para que el sitio de destino pueda **seguir usando
 la meta que hoy escribe su inicio de sesión**, sin migrar nada.
+
+**Ser de un centro no es solicitar por él.** El código lo tiene toda cuenta a
+la que el sitio se lo escriba, docentes incluidos. Por eso `CentreScope`
+contesta dos preguntas: `belongs_to()` dice de qué centro es la persona —solo
+lo usan la cabecera y el diagnóstico de los ajustes, que lo enseñan sin decidir
+nada— y `code_for()` / `codes_for()`, con qué códigos solicita,
+que para una cuenta con `prc_apply_as_teacher` es **ninguno**: solicita a
+título personal, y ser de un centro no le deja presentar, leer ni editar la
+solicitud de ese centro (ADR-0037, adenda). Si además revisa, lo que haga
+sobre esa solicitud sale de su permiso de revisión, como con cualquier otra.
+
+Una cuenta es docente o dirección, no las dos, y **nada lo impide al repartir
+roles: manda la capacidad docente**. Una cuenta con `prc_apply` y
+`prc_apply_as_teacher` se trata como docente y deja de solicitar por su
+centro, así que a una dirección no se le da la capacidad docente. Le pasa
+también al superadministrador de una red, que tiene todas las capacidades.
 
 | Pieza | Dónde |
 |---|---|
@@ -283,9 +299,9 @@ la meta que hoy escribe su inicio de sesión**, sin migrar nada.
 
 Cuatro reglas:
 
-1. **Falla en cerrado.** `prc_apply` sin código de centro no sirve para nada:
-   la pantalla dice «Su cuenta no tiene centro asignado» y no ofrece el
-   formulario.
+1. **Falla en cerrado.** `prc_apply` sin código de centro no sirve para
+   solicitar por un centro: a una dirección la pantalla le dice «Su cuenta no
+   tiene centro asignado» y no le ofrece el formulario.
 2. **El centro no se teclea.** En la solicitud, código y nombre son de solo
    lectura; vienen de la cuenta.
 3. **Un centro que no está en el catálogo solicita igual a un procedimiento
@@ -296,9 +312,10 @@ Cuatro reglas:
    lista cerrada sola, basta estar en ella; con el catálogo entero vacío, la
    titularidad no cierra. Quien ya presentó la suya la sigue editando
    ([ADR-0042](adr/ADR-0042-la-titularidad-se-deriva-del-tipo-y-el-procedimiento-acota-que-centros-solicitan.md)).
-4. **La solicitud es del centro, no de la persona.** Dos cuentas con el mismo
-   código de centro editan la misma solicitud; quien la presentó es
-   `post_author` y sirve para los correos y para las peticiones de acceso.
+4. **La solicitud es del centro, no de la persona.** Dos cuentas que solicitan
+   por el mismo centro editan la misma solicitud; una cuenta docente de ese
+   centro, no. Quien la presentó es `post_author` y sirve para los correos y
+   para las peticiones de acceso.
 
 ### El acotado por zona
 
@@ -403,6 +420,7 @@ Las cuentas de demostración, todas con contraseña `password`:
 | `gestion2` | `prc_manager` | Otro ámbito: sirve para ver el acotado |
 | `direccion` | `prc_school_head` | Un centro del catálogo inventado |
 | `direccion2` | `prc_school_head` | Otro centro: sirve para ver que no se ven las solicitudes entre centros |
+| `profesor` | `prc_teacher` | El mismo centro que `direccion`: sirve para ver que una cuenta docente no solicita por su centro ni ve su solicitud |
 | `consulta` | `prc_observer` | Una zona del catálogo inventado: consulta, en solo lectura, las solicitudes de sus centros |
 
 Para probar el fallo en cerrado hacen falta además una cuenta con

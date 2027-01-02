@@ -126,8 +126,13 @@ class Test_Provision extends WP_UnitTestCase {
 			$this->assertInstanceOf( WP_User::class, $user, $login );
 			$this->assertSame( array( $account['role'] ), $user->roles, $login );
 			$this->assertSame( array() !== $account['areas'], ProcedureAccess::can_manage_procedures( $user->ID ), $login );
-			$this->assertSame( $account['centre'], CentreScope::code_for( $user->ID ), $login );
+			$this->assertSame( $account['centre'], CentreScope::belongs_to( $user->ID ), $login );
 		}
+
+		// El docente es de un centro, y no por eso solicita por él (ADR-0037).
+		$profesor = (int) get_user_by( 'login', 'profesor' )->ID;
+		$this->assertSame( '90000001', CentreScope::belongs_to( $profesor ) );
+		$this->assertSame( array(), CentreScope::codes_for( $profesor ) );
 	}
 
 	/**

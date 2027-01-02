@@ -6331,6 +6331,12 @@ use Prc\Meta\ProcedureMetaKeys;
 
 
 
+
+
+
+
+
+
 if ( ! class_exists( 'Prc\Access\CentreScope', false ) ) {
 final class CentreScope {
 
@@ -6367,7 +6373,35 @@ final class CentreScope {
 
 
 	public static function code_for( int $user_id = 0 ): string {
+		return self::applies_in_own_name( $user_id ) ? '' : self::belongs_to( $user_id );
+	}
+
+
+
+
+
+
+
+
+
+
+
+	public static function belongs_to( int $user_id = 0 ): string {
 		return self::read( $user_id, self::meta_key() );
+	}
+
+
+
+
+
+
+
+	private static function applies_in_own_name( int $user_id ): bool {
+
+
+
+
+		return user_can( $user_id > 0 ? $user_id : get_current_user_id(), ProcedureAccess::CAP_APPLY_AS_TEACHER );
 	}
 
 
@@ -6392,7 +6426,7 @@ final class CentreScope {
 
 
 	public static function group_code_for( int $user_id = 0 ): string {
-		return self::read( $user_id, self::group_meta_key() );
+		return self::applies_in_own_name( $user_id ) ? '' : self::read( $user_id, self::group_meta_key() );
 	}
 
 
@@ -11805,9 +11839,12 @@ final class Shell {
 			);
 		}
 		if ( $user_id > 0 && user_can( $user_id, ProcedureAccess::CAP_APPLY ) ) {
+
+
+			$docente = user_can( $user_id, ProcedureAccess::CAP_APPLY_AS_TEACHER );
 			return array(
-				'role'  => 'Equipo directivo',
-				'scope' => self::centre_name( $user_id ),
+				'role'  => $docente ? 'Docente' : 'Equipo directivo',
+				'scope' => $docente && '' === CentreScope::belongs_to( $user_id ) ? '' : self::centre_name( $user_id ),
 			);
 		}
 		if ( $user_id > 0 && user_can( $user_id, ProcedureAccess::CAP_VIEW_APPLICATIONS ) ) {
@@ -11861,7 +11898,7 @@ final class Shell {
 
 
 	public static function centre_name( int $user_id ): string {
-		$code = CentreScope::code_for( $user_id );
+		$code = CentreScope::belongs_to( $user_id );
 		if ( '' === $code ) {
 			return 'Sin centro asignado';
 		}
@@ -37099,7 +37136,10 @@ final class Settings {
 					$names[] = $term->name;
 				}
 			}
-			$code = CentreScope::code_for();
+
+
+
+			$code = CentreScope::belongs_to();
 			?>
 			<p>
 				<?php if ( ProcedureAccess::can_edit_all_areas() ) : ?>

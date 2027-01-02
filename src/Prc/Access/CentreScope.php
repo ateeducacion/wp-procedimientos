@@ -18,6 +18,12 @@ use Prc\Meta\ProcedureMetaKeys;
  * instalación. El aplicativo no sabe de dónde viene: lee la meta cuya clave
  * devuelve el filtro `prc_centre_code_meta_key` (ADR-0016) y, sin un código
  * con forma de código, falla en cerrado: `prc_apply` no sirve para nada.
+ *
+ * Son dos preguntas distintas. **De qué centro es** la persona
+ * ({@see belongs_to()}) y **con qué códigos solicita** ({@see code_for()},
+ * {@see codes_for()}): el código lo tiene toda cuenta a la que el sitio se lo
+ * escriba, docentes incluidos, y una cuenta docente solicita a título
+ * personal, nunca por su centro (ADR-0037).
  */
 final class CentreScope {
 
@@ -48,13 +54,41 @@ final class CentreScope {
 	}
 
 	/**
-	 * The school code of a person, or nothing.
+	 * The school code a person applies with, or nothing.
+	 *
+	 * @param int $user_id User ID (0 = current).
+	 * @return string Empty when there is no valid code, or the person applies in their own name.
+	 */
+	public static function code_for( int $user_id = 0 ): string {
+		return self::applies_in_own_name( $user_id ) ? '' : self::belongs_to( $user_id );
+	}
+
+	/**
+	 * The school a person is from, whatever they may do for it.
+	 *
+	 * Solo para decirlo —la cabecera y el diagnóstico de los ajustes—: lo que
+	 * una cuenta puede hacer por un centro lo deciden {@see code_for()} y
+	 * {@see codes_for()}.
 	 *
 	 * @param int $user_id User ID (0 = current).
 	 * @return string Empty when there is no valid code.
 	 */
-	public static function code_for( int $user_id = 0 ): string {
+	public static function belongs_to( int $user_id = 0 ): string {
 		return self::read( $user_id, self::meta_key() );
+	}
+
+	/**
+	 * Whether the account applies in its own name and never for a school.
+	 *
+	 * @param int $user_id User ID (0 = current).
+	 * @return bool
+	 */
+	private static function applies_in_own_name( int $user_id ): bool {
+		// ponytail: una cuenta es docente o dirección, no las dos. Si una
+		// dirección tiene que solicitar también a título personal, se quita
+		// `prc_apply` del rol docente y el flujo individual se abre solo con
+		// la capacidad docente (ADR-0037, adenda).
+		return user_can( $user_id > 0 ? $user_id : get_current_user_id(), ProcedureAccess::CAP_APPLY_AS_TEACHER );
 	}
 
 	/**
@@ -79,7 +113,7 @@ final class CentreScope {
 	 * @return string Empty when there is no valid code.
 	 */
 	public static function group_code_for( int $user_id = 0 ): string {
-		return self::read( $user_id, self::group_meta_key() );
+		return self::applies_in_own_name( $user_id ) ? '' : self::read( $user_id, self::group_meta_key() );
 	}
 
 	/**

@@ -29,6 +29,8 @@ src/Prc/
 ├── Domain/ApplicationCompleteness.php      Si a una solicitud le faltan personas o entregas vencidas, y por qué. Puro
 ├── Domain/SignedReceipt.php               Huella del justificante y qué tiene que llevar el PDF firmado. Puro (ADR-0049)
 ├── Domain/CentreEligibility.php            Qué centros admite un procedimiento: titularidad, tipo, isla, lista. Puro
+├── Centre/CentreCatalogue.php              La copia local del catálogo de centros, en una opción: así no se pide fuera al pintar ni al validar
+├── Centre/CentreCatalogueSync.php          Trae el catálogo de la fuente externa: comprueba versión y SHA-256, y solo lo cambia si es válido entero
 ├── Domain/CentreCatalog.php                Filtro prc_centres, find/search; titularidad derivada del tipo y zona
 ├── Access/CentreScope.php                  De qué centro es la persona y con qué códigos solicita (fail-closed)
 ├── Access/ObserverScope.php                Zonas de quien consulta, sus centros del catálogo y lo que nunca se enseña
@@ -48,6 +50,7 @@ src/Prc/
 ├── PublicFront/Shell.php                   SLUGS, SHORTCODES y el marco de cada pantalla
 ├── PublicFront/EditLock.php                Bloqueo de edición de WordPress
 ├── PublicFront/View/PanelParts.php         Piezas comunes de los paneles
+├── PublicFront/View/FieldErrorView.php     Marca cada campo que falla en su sitio y lo enlaza desde el aviso de arriba
 ├── PublicFront/CentreColumns.php           Isla, municipio, tipo, titularidad y zona del catálogo para la tabla y el CSV
 ├── PublicFront/Applications.php            Crear/editar/buscar solicitudes, revisión, CSV
 ├── PublicFront/ApplicationFiles.php        Documentos privados de una solicitud: política, almacén y descarga (ADR-0028)
@@ -87,6 +90,7 @@ src/Prc/
 ├── PublicFront/View/MeasuredQuestionView.php Pinta las preguntas de número, fecha y rejilla
 ├── PublicFront/View/PeopleView.php         Pinta la lista de personas: la del centro, la de la revisión y el panel del taller
 ├── PublicFront/View/PlanView.php           Pinta el plan de trabajo: la pantalla del centro y el panel del taller
+├── PublicFront/View/ApplicationProgressView.php Pinta los pasos de la solicitud y su justificante
 ├── PublicFront/PrivacyNotice.php           El aviso de protección de datos: ajuste o filtro, y su saneado
 ├── PublicFront/View/ApplyFormView.php      Pinta la solicitud
 ├── PublicFront/ApplyForm.php               [prc_apply]
@@ -95,6 +99,7 @@ src/Prc/
 ├── PublicFront/View/ReceiptSignatureView.php Pinta la sección de la firma en la solicitud
 ├── PublicFront/PeopleForm.php              La sección «Participantes» de la solicitud y su POST
 ├── PublicFront/PlanForm.php                [prc_plan]: la pantalla del plan de trabajo de una solicitud y su POST; sin solicitud, los planes que la cuenta rellena por la lista
+├── PublicFront/ApplicationProgress.php     Cuánto lleva hecho una solicitud: pasos, lo que falta y el justificante para imprimir
 ├── PublicFront/View/MyCentreView.php       Pinta «Mi centro»
 ├── PublicFront/MyCentre.php                [prc_mine]
 ├── PublicFront/ObserveSettings.php         El panel «Consulta» del taller: qué enseña la consulta (ADR-0043)

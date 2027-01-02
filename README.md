@@ -205,7 +205,7 @@ contraseña es `password` en todos.
 | `editor-ambito2` | `editor` | Ámbito 2 y descendientes |
 | `direccion` | `prc_school_head` | Un centro del catálogo inventado |
 | `direccion2` | `prc_school_head` | Otro centro |
-| `profesor` | `prc_teacher` | Del centro de `direccion`, por el que no solicita: lo suyo es una solicitud individual de ejemplo. Y está en la lista de participantes de ese centro en «Escuelas Promotoras de Salud» y en la «Red de Centros de Ejemplo» del curso pasado, con un papel que rellena el plan de trabajo: le sale «Plan de trabajo» en el menú, con los dos planes |
+| `profesor` | `prc_teacher` | Del centro de `direccion`, por el que no solicita: lo suyo es una solicitud individual de ejemplo. Y está en la lista de participantes de ese centro en «Escuelas Promotoras de Salud» y en la «Red de Centros de Ejemplo» del curso pasado, con un papel que rellena el plan de trabajo: le sale «Planes de trabajo» en el menú, con los dos |
 | `consulta` | `prc_observer` | Una zona del catálogo inventado: consulta, en solo lectura, las solicitudes de sus centros |
 
 Flujo sugerido: entra como `editor-ambito1` y `editor-ambito2` y comprueba que

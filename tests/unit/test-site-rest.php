@@ -227,11 +227,56 @@ class Test_Site_Rest extends WP_UnitTestCase {
 		};
 
 		foreach ( array( $curiosa, 0 ) as $quien ) {
-			$acierta = $prueba( $quien, 'ajena@example.org' );
-			$this->assertNotSame( 'prc_rest_email_forbidden', $acierta );
-			$this->assertSame( $acierta, $prueba( $quien, 'no-es-esa@example.org' ), 'Con sesión o sin ella, la respuesta no distingue.' );
+			$this->assertSame( $prueba( $quien, 'ajena@example.org' ), $prueba( $quien, 'no-es-esa@example.org' ), 'Con sesión o sin ella, la respuesta no distingue.' );
 		}
 		$this->assertSame( 'ajena@example.org', get_userdata( $ajena )->user_email );
+	}
+
+	/**
+	 * La cuenta que WordPress enseña no es siempre la de la ruta: un `id` en
+	 * la consulta le gana. Apuntar la ruta a una cuenta que sí se ve no enseña
+	 * otra que solo ha publicado aquí.
+	 */
+	public function test_an_id_in_the_query_does_not_show_a_hidden_account() {
+		$autor = (int) self::factory()->user->create( array( 'role' => 'author' ) );
+		self::factory()->post->create( array( 'post_author' => $autor ) );
+		$curioso = (int) self::factory()->user->create( array( 'role' => 'subscriber' ) );
+
+		foreach ( array( 0, $curioso ) as $quien ) {
+			$data = $this->get( $quien, '/wp/v2/users/' . $autor, array( 'id' => $this->firma ) )->get_data();
+			$this->assertSame( 'prc_rest_user_forbidden', $data['code'] ?? 'enseña la cuenta ' . ( $data['id'] ?? '?' ) );
+		}
+	}
+
+	/**
+	 * La cuenta que WordPress acaba cambiando no es siempre la de la ruta: un
+	 * `id` mandado en el cuerpo o en la consulta le gana. Apuntar la ruta a
+	 * otra cuenta no salta el cierre.
+	 */
+	public function test_an_id_sent_apart_from_the_route_does_not_get_around_the_email_guard() {
+		// Una cuenta de las que la REST sí enseña: firma una entrada del sitio.
+		$otra = (int) self::factory()->user->create( array( 'role' => 'author' ) );
+		self::factory()->post->create( array( 'post_author' => $otra ) );
+		$yo = (int) self::factory()->user->create(
+			array(
+				'role'       => 'subscriber',
+				'user_email' => 'yo@example.org',
+			)
+		);
+
+		foreach ( array( 'set_body_params', 'set_query_params' ) as $donde ) {
+			wp_set_current_user( $yo );
+			$request = new WP_REST_Request( 'PUT', '/wp/v2/users/' . $otra );
+			$request->$donde(
+				array(
+					'id'    => $yo,
+					'email' => 'de-otra-persona@example.org',
+				)
+			);
+			$data = rest_do_request( $request )->get_data();
+			$this->assertSame( 'prc_rest_email_forbidden', $data['code'] ?? 'cambiado', $donde );
+			$this->assertSame( 'yo@example.org', get_userdata( $yo )->user_email, $donde );
+		}
 	}
 
 	/** Lo que lo quita todo es el enganche de `register()`. */

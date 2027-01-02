@@ -203,6 +203,52 @@ class Test_Application_People extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Dejar en blanco la primera fila —quitar el primer papel— no descoloca
+	 * las casillas de los demás: cada papel se queda con la suya.
+	 */
+	public function test_a_blank_first_row_does_not_shift_the_plan_marks() {
+		$antes = PeopleSpec::sanitize(
+			array(
+				'enabled'  => true,
+				'roles'    => array(
+					array(
+						'key'   => 'r1',
+						'label' => 'Apoyo',
+					),
+					array(
+						'key'        => 'r2',
+						'label'      => 'Coordinación',
+						'fills_plan' => true,
+					),
+					array(
+						'key'   => 'r3',
+						'label' => 'Participante',
+					),
+				),
+				'role_seq' => 3,
+			)
+		);
+		$res   = PeopleSpec::from_input(
+			array(
+				'enabled' => true,
+				'roles'   => "\nCoordinación general\nParticipante",
+				'plan'    => array( false, true, false ),
+			),
+			$antes
+		);
+		$this->assertSame( '', $res['error'] );
+		$this->assertSame(
+			array(
+				'Coordinación general' => true,
+				'Participante'         => false,
+			),
+			array_column( $res['spec']['roles'], 'fills_plan', 'label' )
+		);
+		// Y el papel renombrado en su misma fila conserva su clave.
+		$this->assertSame( array( 'r2', 'r3' ), array_column( $res['spec']['roles'], 'key' ) );
+	}
+
+	/**
 	 * Qué papeles rellenan el plan de trabajo llega aparte del texto, por la
 	 * posición de su línea: en el rótulo no hay ninguna marca que lo diga.
 	 */

@@ -211,6 +211,25 @@ class Test_Provision extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Si la lista de participantes de una solicitud no se guarda, la provisión
+	 * se cae: no termina en verde con una cuenta que no entra a su plan.
+	 */
+	public function test_provisioning_stops_when_a_list_of_people_is_not_saved() {
+		delete_post_meta_by_key( ApplicationMetaKeys::PEOPLE );
+		add_filter(
+			'update_post_metadata',
+			static function ( $check, $id, $key ) {
+				return ApplicationMetaKeys::PEOPLE === $key ? false : $check;
+			},
+			10,
+			3
+		);
+
+		$this->expectException( RuntimeException::class );
+		$this->provision();
+	}
+
+	/**
 	 * Una solicitud en cada estado de revisión, cada una del centro de quien la presenta.
 	 */
 	public function test_applications_cover_every_review_state() {

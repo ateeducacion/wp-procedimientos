@@ -157,8 +157,10 @@ final class PeopleSpec {
 	 * @return array{spec:array<string, mixed>, error:string} Error empty when it can be stored.
 	 */
 	public static function from_input( array $raw, array $previous ): array {
+		// El texto de papeles va sin recortar: una fila en blanco al principio
+		// es un papel que se quita, y las casillas van por el número de línea.
 		$previous = self::sanitize( $previous );
-		$roles    = self::typed_roles( self::text( $raw, 'roles' ), $previous['roles'], (array) ( $raw['plan'] ?? array() ) );
+		$roles    = self::typed_roles( self::text( $raw, 'roles', '' ), $previous['roles'], (array) ( $raw['plan'] ?? array() ) );
 		$groups   = QuestionGrid::match_rows( self::text( $raw, 'groups' ), $previous['groups'] );
 		$min      = self::text( $raw, 'min' );
 		$max      = self::text( $raw, 'max' );
@@ -580,12 +582,13 @@ final class PeopleSpec {
 	/**
 	 * One typed field, as trimmed text.
 	 *
-	 * @param array<string, mixed> $raw Raw fields.
-	 * @param string               $key Field.
+	 * @param array<string, mixed> $raw   Raw fields.
+	 * @param string               $key   Field.
+	 * @param string               $chars What to trim: nothing for a text whose line numbers matter.
 	 * @return string
 	 */
-	private static function text( array $raw, string $key ): string {
+	private static function text( array $raw, string $key, string $chars = " \n\r\t\v\0" ): string {
 		$value = $raw[ $key ] ?? '';
-		return is_scalar( $value ) ? trim( (string) $value ) : '';
+		return is_scalar( $value ) ? trim( (string) $value, $chars ) : '';
 	}
 }

@@ -3227,8 +3227,10 @@ final class PeopleSpec {
 
 
 	public static function from_input( array $raw, array $previous ): array {
+
+
 		$previous = self::sanitize( $previous );
-		$roles    = self::typed_roles( self::text( $raw, 'roles' ), $previous['roles'], (array) ( $raw['plan'] ?? array() ) );
+		$roles    = self::typed_roles( self::text( $raw, 'roles', '' ), $previous['roles'], (array) ( $raw['plan'] ?? array() ) );
 		$groups   = QuestionGrid::match_rows( self::text( $raw, 'groups' ), $previous['groups'] );
 		$min      = self::text( $raw, 'min' );
 		$max      = self::text( $raw, 'max' );
@@ -3654,9 +3656,10 @@ final class PeopleSpec {
 
 
 
-	private static function text( array $raw, string $key ): string {
+
+	private static function text( array $raw, string $key, string $chars = " \n\r\t\v\0" ): string {
 		$value = $raw[ $key ] ?? '';
-		return is_scalar( $value ) ? trim( (string) $value ) : '';
+		return is_scalar( $value ) ? trim( (string) $value, $chars ) : '';
 	}
 }
 }
@@ -8860,12 +8863,17 @@ final class SiteRest {
 
 
 
+
+
+
+
+
 	public static function user( $response, $handler, $request ) {
 		unset( $handler );
-		if ( is_wp_error( $response ) || ! preg_match( '#^/wp/v2/users/(\d+)$#i', $request->get_route(), $ruta ) ) {
+		if ( is_wp_error( $response ) || ! preg_match( '#^/wp/v2/users/\d+$#i', $request->get_route() ) ) {
 			return $response;
 		}
-		$user_id = (int) $ruta[1];
+		$user_id = (int) $request['id'];
 		if ( get_current_user_id() === $user_id || self::sees_all() || current_user_can( 'edit_user', $user_id ) ) {
 			return $response;
 		}
@@ -8897,13 +8905,12 @@ final class SiteRest {
 
 
 
+
+
+
 	public static function email( $response, $handler, $request ) {
 		unset( $handler );
-		if ( is_wp_error( $response ) || 'GET' === $request->get_method() || ! preg_match( '#^/wp/v2/users/(me|\d+)$#i', $request->get_route(), $ruta ) ) {
-			return $response;
-		}
-		$yo = get_current_user_id();
-		if ( 0 === $yo || ( ctype_digit( $ruta[1] ) && $yo !== (int) $ruta[1] ) ) {
+		if ( is_wp_error( $response ) || 'GET' === $request->get_method() || ! preg_match( '#^/wp/v2/users/(me|\d+)$#i', $request->get_route() ) ) {
 			return $response;
 		}
 		$nuevo = $request['email'];

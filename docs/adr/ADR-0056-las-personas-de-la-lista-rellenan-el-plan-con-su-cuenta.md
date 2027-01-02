@@ -262,3 +262,39 @@ trabajo por página crece con el número de listas en que aparece un correo, y
 sigue sin medir.
 
 Asistencia de IA: Claude Code, claude-fable-5-2.
+
+## Adenda — 2027-01-02 (#173, segunda revisión)
+
+La adenda anterior arregló una cosa y abrió otra. Dos correcciones.
+
+**El cierre del correo ya no mira de qué cuenta habla la petición.** La adenda
+anterior lo dejó mirando solo la cuenta propia, y la cuenta la leía del número
+de la ruta. WordPress no cambia siempre esa: un `id` mandado en el cuerpo o en
+la consulta gana al de la ruta (`WP_REST_Request::get_parameter_order()`,
+`wp-includes/rest-api/class-wp-rest-request.php`). Una petición a la ruta de
+otra cuenta, con el `id` propio y un correo nuevo, pasaba el cierre como «no es
+la mía» y WordPress cambiaba el correo propio sin confirmarlo: justo lo que el
+cierre existe para impedir. Lo reproduce
+`test_an_id_sent_apart_from_the_route_does_not_get_around_the_email_guard`.
+
+La regla es ahora más corta y no depende de cómo resuelva WordPress la cuenta:
+quien no tiene `edit_users` solo puede mandar por esas rutas el correo que ya
+tiene su cuenta. Tampoco dice de quién es una dirección, porque la respuesta
+solo depende de datos que ya conoce quien pregunta. El contra: un correo
+distinto mandado a la cuenta de otra persona recibe el rechazo del aplicativo
+y no el del núcleo, que habría llegado después.
+
+La guarda de las cuentas de la ADR-0053 (`SiteRest::user()`) tenía la misma
+causa y estaba así desde antes de este PR: pedir la ficha de una cuenta que sí
+se ve, con el `id` de otra en la consulta, enseñaba la otra. Lee ya la cuenta
+que WordPress va a leer.
+
+**Las casillas van por el número de línea del texto tal como llegó.** La
+adenda anterior las emparejaba por el número de línea, pero el texto de
+papeles se recortaba antes de contar: con la primera fila en blanco —el
+primer papel, quitado— cada casilla subía una fila, y «Rellena el plan de
+trabajo» acababa en el papel de debajo. El texto de papeles ya no se recorta.
+De paso, un papel renombrado en su misma fila conserva su clave también
+cuando se quita el primero, que antes pasaba por nuevo.
+
+Asistencia de IA: Claude Code, claude-fable-5-2.

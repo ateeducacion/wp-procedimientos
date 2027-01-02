@@ -56,6 +56,11 @@ final class SiteRest {
 	/**
 	 * And the same for the item route, which counts the posts on its own.
 	 *
+	 * La cuenta es la que WordPress va a leer, y no siempre es la de la ruta:
+	 * un `id` mandado en la consulta o en el cuerpo le gana
+	 * (`WP_REST_Request::get_parameter_order()`). Mirar el número de la ruta
+	 * dejaba pedir una cuenta que sí se ve y llevarse otra.
+	 *
 	 * @param mixed                $response Response so far, or a prior error.
 	 * @param array<string, mixed> $handler  Route handler.
 	 * @param \WP_REST_Request     $request  REST request.
@@ -63,10 +68,10 @@ final class SiteRest {
 	 */
 	public static function user( $response, $handler, $request ) {
 		unset( $handler );
-		if ( is_wp_error( $response ) || ! preg_match( '#^/wp/v2/users/(\d+)$#i', $request->get_route(), $ruta ) ) {
+		if ( is_wp_error( $response ) || ! preg_match( '#^/wp/v2/users/\d+$#i', $request->get_route() ) ) {
 			return $response;
 		}
-		$user_id = (int) $ruta[1];
+		$user_id = (int) $request['id'];
 		if ( get_current_user_id() === $user_id || self::sees_all() || current_user_can( 'edit_user', $user_id ) ) {
 			return $response;
 		}
@@ -88,10 +93,13 @@ final class SiteRest {
 	 * cambia en el acto, y es la única puerta del núcleo que lo hace. Mandar el
 	 * correo que la cuenta ya tiene no es cambiarlo.
 	 *
-	 * Solo se mira la cuenta propia. El correo de otra lo cambia quien
-	 * administra las cuentas, y eso lo decide el núcleo después; comparar aquí
-	 * con el de una cuenta ajena diría, por el rechazo, de quién es una
-	 * dirección.
+	 * No se mira de qué cuenta habla la petición: quien no administra cuentas
+	 * solo puede mandar el correo que ya tiene la suya. Decidir por la cuenta
+	 * de la ruta fallaba de dos maneras. Compararlo con el de una cuenta ajena
+	 * decía, por el rechazo, de quién es una dirección; y dejar pasar lo que
+	 * iba a otra cuenta dejaba cambiar el propio, porque la cuenta que
+	 * WordPress cambia la decide también un `id` mandado aparte, que gana al
+	 * de la ruta.
 	 *
 	 * @param mixed                $response Response so far, or a prior error.
 	 * @param array<string, mixed> $handler  Route handler.
@@ -100,11 +108,7 @@ final class SiteRest {
 	 */
 	public static function email( $response, $handler, $request ) {
 		unset( $handler );
-		if ( is_wp_error( $response ) || 'GET' === $request->get_method() || ! preg_match( '#^/wp/v2/users/(me|\d+)$#i', $request->get_route(), $ruta ) ) {
-			return $response;
-		}
-		$yo = get_current_user_id();
-		if ( 0 === $yo || ( ctype_digit( $ruta[1] ) && $yo !== (int) $ruta[1] ) ) {
+		if ( is_wp_error( $response ) || 'GET' === $request->get_method() || ! preg_match( '#^/wp/v2/users/(me|\d+)$#i', $request->get_route() ) ) {
 			return $response;
 		}
 		$nuevo = $request['email'];

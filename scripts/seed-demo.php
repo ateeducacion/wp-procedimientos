@@ -946,8 +946,8 @@ if ( ! function_exists( 'prc_seed_application' ) ) {
 		}
 		// La lista de participantes solo se siembra una vez: reponerla se
 		// llevaría a quien se haya dado de alta probando.
-		if ( isset( $application['people'] ) && ! metadata_exists( 'post', $id, 'prc_people' ) ) {
-			update_post_meta( $id, 'prc_people', $application['people'] );
+		if ( isset( $application['people'] ) && ! metadata_exists( 'post', $id, 'prc_people' ) && false === update_post_meta( $id, 'prc_people', $application['people'] ) ) {
+			throw new RuntimeException( esc_html( "No se pudo guardar la lista de participantes de «{$login}»." ) );
 		}
 		prc_seed_plan( $id, (int) $user->ID, (array) ( $application['plan'] ?? array() ) );
 

@@ -8392,8 +8392,12 @@ final class ProcedureAccess {
 
 
 
+
+
 	public static function can_view_plan( int $user_id, int $application_id ): bool {
-		if ( ! self::can_view_application( $user_id, $application_id, self::VIEW_OWN ) && ! ( 'publish' === get_post_status( $application_id ) && self::can_review( $user_id, $application_id ) ) ) {
+		$revisa = $user_id > 0 && 'publish' === get_post_status( $application_id )
+			&& user_can( $user_id, self::CAP_REVIEW ) && self::in_scope( $user_id, $application_id );
+		if ( ! $revisa && ! self::can_view_application( $user_id, $application_id, self::VIEW_OWN ) ) {
 			return false;
 		}
 		$spec = PlanSpec::sanitize( get_post_meta( (int) wp_get_post_parent_id( $application_id ), ProcedureMetaKeys::PLAN_SPEC, true ) );
@@ -17697,6 +17701,10 @@ final class Plan {
 
 	public static function register(): void {
 		add_action( 'before_delete_post', array( self::class, 'on_delete' ) );
+
+
+		add_action( 'delete_user', array( self::class, 'on_delete_user' ) );
+		add_action( 'remove_user_from_blog', array( self::class, 'on_delete_user' ) );
 	}
 
 
@@ -17737,11 +17745,12 @@ final class Plan {
 
 
 
-	public static function items( int $application_id ): array {
+
+	public static function items( int $application_id, bool $removed = false ): array {
 		$out = array();
 		foreach ( self::posts( array( $application_id ) ) as $post ) {
 			$row = PlanSpec::row( get_post_meta( $post->ID, PlanItemPostType::META, true ) );
-			if ( ! $row['removed'] ) {
+			if ( $removed === $row['removed'] ) {
 				$out[ (int) $post->ID ] = array(
 					'id'    => (int) $post->ID,
 					'title' => (string) $post->post_title,
@@ -17834,6 +17843,7 @@ final class Plan {
 		} elseif ( null === $antes ) {
 			return self::refused( 'Esa acción ya no está en el plan: otra persona de su centro la ha quitado mientras tanto. Revise el plan tal como está ahora.', true );
 		} elseif ( ! hash_equals( (string) $antes['print'], $huella ) ) {
+
 
 
 
@@ -17972,6 +17982,38 @@ final class Plan {
 		}
 		foreach ( self::posts( array( (int) $post_id ) ) as $post ) {
 			wp_delete_post( (int) $post->ID, true );
+		}
+	}
+
+
+
+
+
+
+
+
+
+
+
+
+	public static function on_delete_user( $user_id ): void {
+		global $wpdb;
+
+
+
+		$ids = $wpdb->get_col(
+			$wpdb->prepare(
+				"SELECT r.ID FROM $wpdb->posts r LEFT JOIN $wpdb->posts p ON p.ID = r.post_parent
+				WHERE r.post_author = %d AND ( r.post_type = %s OR ( r.post_type = 'revision' AND p.post_type = %s ) )",
+				(int) $user_id,
+				PlanItemPostType::POST_TYPE,
+				PlanItemPostType::POST_TYPE
+			)
+		);
+		foreach ( $ids as $id ) {
+
+			$wpdb->update( $wpdb->posts, array( 'post_author' => 0 ), array( 'ID' => (int) $id ) );
+			clean_post_cache( (int) $id );
 		}
 	}
 
@@ -31088,14 +31130,13 @@ final class PlanView {
 		$body .= '' !== (string) $m['back']
 			? '<p class="prc-volver"><a href="' . esc_url( (string) $m['back'] ) . '">Volver a las solicitudes</a></p>'
 			: '';
-		$body .= self::rows( $m );
-		if ( ! empty( $m['can_edit'] ) ) {
-			$body .= self::form( $m ) . self::history( (array) $m['history'] );
-		} else {
-			$body .= Shell::notice( 'aviso', (string) $m['why'] );
-		}
+		$body .= self::rows( $m ) . self::removed( (array) $m['removed'] );
+		$body .= ! empty( $m['can_edit'] ) ? self::form( $m ) : Shell::notice( 'aviso', (string) $m['why'] );
+
+		$body .= self::history( (array) $m['history'] );
 		return Shell::render( 'Plan de trabajo', trim( (string) $m['title'] . ' · ' . (string) $m['centre'], ' ·' ), $body );
 	}
+
 
 
 
@@ -31126,21 +31167,19 @@ final class PlanView {
 							<?php if ( $grupos ) : ?>
 								<th class="prc-th" scope="col">Grupo</th>
 							<?php endif; ?>
-							<?php if ( $editable ) : ?>
-								<th class="prc-th" scope="col">Editar o quitar</th>
-							<?php endif; ?>
+							<th class="prc-th" scope="col"><?php echo $editable ? 'Editar o quitar' : 'Historial'; ?></th>
 						</tr>
 					</thead>
 					<tbody>
 						<?php foreach ( $filas as $fila ) : ?>
-							<tr<?php echo (int) $fila['id'] === (int) $m['editing'] ? ' class="prc-subsanar"' : ''; ?>>
+							<tr<?php echo (int) $fila['id'] === (int) $m['viewing'] ? ' class="prc-subsanar"' : ''; ?>>
 								<th scope="row" class="prc-celda prc-celda--titulo">
 									<details>
 										<summary><?php echo esc_html( (string) $fila['title'] ); ?></summary>
 										<dl class="prc-respuestas">
-											<?php foreach ( (array) $fila['data'] as $rotulo => $texto ) : ?>
-												<dt><?php echo esc_html( (string) $rotulo ); ?></dt>
-												<dd><?php echo nl2br( esc_html( (string) $texto ) ); ?></dd>
+											<?php foreach ( (array) $fila['data'] as $dato ) : ?>
+												<dt><?php echo esc_html( (string) $dato['label'] ); ?></dt>
+												<dd><?php echo nl2br( esc_html( (string) $dato['text'] ) ); ?></dd>
 											<?php endforeach; ?>
 										</dl>
 									</details>
@@ -31150,6 +31189,8 @@ final class PlanView {
 								<?php endif; ?>
 								<?php if ( $editable ) : ?>
 									<td class="prc-celda" data-rotulo="Editar o quitar"><?php echo self::remove_form( $m, (array) $fila );?></td>
+								<?php else : ?>
+									<td class="prc-celda" data-rotulo="Historial"><a href="<?php echo esc_url( (string) $fila['edit'] ); ?>" title="<?php echo esc_attr( 'Ver el historial de «' . (string) $fila['title'] . '»' ); ?>">Ver el historial</a></td>
 								<?php endif; ?>
 							</tr>
 						<?php endforeach; ?>
@@ -31262,11 +31303,28 @@ final class PlanView {
 
 
 
+	private static function removed( array $filas ): string {
+		if ( array() === $filas ) {
+			return '';
+		}
+		$out = '<details class="prc-historial-caja"><summary class="prc-revision__abrir">' . esc_html( sprintf( 'Acciones quitadas (%d)', count( $filas ) ) ) . '</summary><ul class="prc-historial">';
+		foreach ( $filas as $fila ) {
+			$out .= '<li>' . esc_html( sprintf( '«%1$s» · quitada el %2$s · %3$s', $fila['title'], $fila['when'], $fila['who'] ) ) . '</li>';
+		}
+		return $out . '</ul></details>';
+	}
+
+
+
+
+
+
+
 	private static function history( array $entries ): string {
 		if ( array() === $entries ) {
 			return '';
 		}
-		$out = '<details class="prc-historial-caja" open><summary class="prc-revision__abrir">Historial de la acción</summary><ol class="prc-historial">';
+		$out = '<details class="prc-historial-caja" id="' . esc_attr( PlanForm::HISTORY_ANCHOR ) . '" open><summary class="prc-revision__abrir">Historial de la acción</summary><ol class="prc-historial">';
 		foreach ( $entries as $entrada ) {
 			$out .= '<li>' . esc_html( implode( ' · ', array( $entrada['when'], $entrada['who'], $entrada['what'] ) ) ) . '</li>';
 		}
@@ -33876,6 +33934,11 @@ final class PlanForm {
 
 
 
+	public const HISTORY_ANCHOR = 'prc-plan-historial';
+
+
+
+
 
 
 	private const DONE = array(
@@ -34075,27 +34138,14 @@ final class PlanForm {
 		$filas        = Plan::items( $solicitud );
 		$porque       = ProcedureAccess::why_not_plan( $user_id, $solicitud );
 		$propia       = ProcedureAccess::can_view_application( $user_id, $solicitud, ProcedureAccess::VIEW_OWN );
-		$editada      = '' === $porque ? ( $filas[ $accion ] ?? null ) : null;
+
+		$vista   = $filas[ $accion ] ?? null;
+		$editada = '' === $porque ? $vista : null;
 
 
 
-		$tecleado = '' !== self::$rejected && ! self::$stale ? self::row() : null;
 
-
-		$orden = array_flip( array_keys( $grupos ) );
-		uasort( $filas, static fn( array $a, array $b ): int => array( $orden[ $a['group'] ] ?? -1, $a['id'] ) <=> array( $orden[ $b['group'] ] ?? -1, $b['id'] ) );
-
-		$rows = array();
-		foreach ( $filas as $id => $fila ) {
-			$rows[] = array(
-				'id'    => (int) $id,
-				'title' => '' !== (string) $fila['title'] ? (string) $fila['title'] : 'Acción sin nombre',
-				'group' => (string) ( $grupos[ $fila['group'] ] ?? '' ),
-				'print' => (string) $fila['print'],
-				'data'  => self::data( $spec['fields'], (array) $fila['answers'] ),
-				'edit'  => self::url( $solicitud, array( self::ARG_ITEM => (int) $id ) ) . '#' . self::ANCHOR,
-			);
-		}
+		$tecleado = '' !== self::$rejected && ! self::$stale && self::nonce_ok() ? self::row() : null;
 
 		return array(
 			'aviso'          => '',
@@ -34106,13 +34156,14 @@ final class PlanForm {
 			'url'            => self::url( $solicitud ),
 			'fields'         => $spec['fields'],
 			'groups'         => $grupos,
-			'rows'           => $rows,
+			'rows'           => self::rows( $solicitud, $filas, $spec['fields'], $grupos, '' === $porque ? self::ANCHOR : self::HISTORY_ANCHOR ),
 			'max'            => PlanSpec::MAX_ITEMS,
 			'can_edit'       => '' === $porque,
 
 			'why'            => $propia ? $porque : '',
 			'flash'          => self::flash( $hecho ),
 			'invalid'        => self::$invalid,
+			'viewing'        => null !== $vista ? (int) $vista['id'] : 0,
 			'editing'        => null !== $editada ? (int) $editada['id'] : 0,
 			'print'          => null !== $editada ? (string) $editada['print'] : '',
 			'form'           => $tecleado ?? ( null !== $editada
@@ -34124,8 +34175,67 @@ final class PlanForm {
 					'group'   => '',
 					'answers' => array(),
 				) ),
-			'history'        => null !== $editada ? self::history( (int) $editada['id'] ) : array(),
+			'history'        => null !== $vista ? self::history( (int) $vista['id'] ) : array(),
+			'removed'        => self::removed( $solicitud ),
 		);
+	}
+
+
+
+
+
+
+
+
+
+
+
+	private static function rows( int $solicitud, array $filas, array $fields, array $grupos, string $anchor ): array {
+		$orden = array_flip( array_keys( $grupos ) );
+		uasort( $filas, static fn( array $a, array $b ): int => array( $orden[ $a['group'] ] ?? -1, $a['id'] ) <=> array( $orden[ $b['group'] ] ?? -1, $b['id'] ) );
+
+		$rows = array();
+		foreach ( $filas as $id => $fila ) {
+			$rows[] = array(
+				'id'    => (int) $id,
+				'title' => self::name( $fila ),
+				'group' => (string) ( $grupos[ $fila['group'] ] ?? '' ),
+				'print' => (string) $fila['print'],
+				'data'  => self::data( $fields, (array) $fila['answers'] ),
+				'edit'  => self::url( $solicitud, array( self::ARG_ITEM => (int) $id ) ) . '#' . $anchor,
+			);
+		}
+		return $rows;
+	}
+
+
+
+
+
+
+
+	private static function name( array $fila ): string {
+		return '' !== (string) $fila['title'] ? (string) $fila['title'] : 'Acción sin nombre';
+	}
+
+
+
+
+
+
+
+	private static function removed( int $application_id ): array {
+		$out = array();
+		foreach ( Plan::items( $application_id, true ) as $id => $fila ) {
+
+			$baja  = self::history( (int) $id )[0] ?? array();
+			$out[] = array(
+				'title' => self::name( $fila ),
+				'when'  => (string) ( $baja['when'] ?? '' ),
+				'who'   => (string) ( $baja['who'] ?? '' ),
+			);
+		}
+		return $out;
 	}
 
 
@@ -34140,7 +34250,10 @@ final class PlanForm {
 		foreach ( $fields as $campo ) {
 			$respuesta = $answers[ (string) $campo['key'] ] ?? null;
 			if ( ProcedureQuestions::is_answer( $respuesta ) ) {
-				$out[ (string) $campo['label'] ] = ProcedureQuestions::as_text( $campo, $respuesta );
+				$out[] = array(
+					'label' => (string) $campo['label'],
+					'text'  => ProcedureQuestions::as_text( $campo, $respuesta ),
+				);
 			}
 		}
 		return $out;

@@ -43,6 +43,10 @@ final class Plan {
 	 */
 	public static function register(): void {
 		add_action( 'before_delete_post', array( self::class, 'on_delete' ) );
+		// Antes de que el núcleo borre o reasigne lo de una cuenta. En un
+		// multisitio la cuenta se quita sitio a sitio, con el sitio ya cambiado.
+		add_action( 'delete_user', array( self::class, 'on_delete_user' ) );
+		add_action( 'remove_user_from_blog', array( self::class, 'on_delete_user' ) );
 	}
 
 	/**
@@ -78,16 +82,17 @@ final class Plan {
 	}
 
 	/**
-	 * The rows of the plan of an application, without the removed ones.
+	 * The rows of the plan of an application: the ones it has, or the removed ones.
 	 *
-	 * @param int $application_id Application post ID.
+	 * @param int  $application_id Application post ID.
+	 * @param bool $removed        Whether to return the removed rows instead.
 	 * @return array<int, array<string, mixed>> Row ID => `{id, title, print, group, answers, removed}`.
 	 */
-	public static function items( int $application_id ): array {
+	public static function items( int $application_id, bool $removed = false ): array {
 		$out = array();
 		foreach ( self::posts( array( $application_id ) ) as $post ) {
 			$row = PlanSpec::row( get_post_meta( $post->ID, PlanItemPostType::META, true ) );
-			if ( ! $row['removed'] ) {
+			if ( $removed === $row['removed'] ) {
 				$out[ (int) $post->ID ] = array(
 					'id'    => (int) $post->ID,
 					'title' => (string) $post->post_title,
@@ -181,8 +186,9 @@ final class Plan {
 			return self::refused( 'Esa acción ya no está en el plan: otra persona de su centro la ha quitado mientras tanto. Revise el plan tal como está ahora.', true );
 		} elseif ( ! hash_equals( (string) $antes['print'], $huella ) ) {
 			// ponytail: comprobar y escribir no es atómico; si dos guardados pasan
-			// a la vez gana el último y el otro queda en las revisiones. Un
-			// `UPDATE … WHERE post_modified_gmt = …` lo cerraría si se mide que ocurre.
+			// a la vez gana el último. El otro suele quedar como revisión, pero
+			// no siempre: la revisión copia lo que hay guardado cuando se hace.
+			// Un `UPDATE … WHERE post_modified_gmt = …` lo cerraría si se mide que ocurre.
 			return self::refused( 'Otra persona de su centro ha cambiado esta acción mientras usted la tenía abierta, y no se ha guardado nada para no pisar su cambio. Abajo está como queda ahora: revísela y vuelva a intentarlo.', true );
 		}
 
@@ -318,6 +324,38 @@ final class Plan {
 		}
 		foreach ( self::posts( array( (int) $post_id ) ) as $post ) {
 			wp_delete_post( (int) $post->ID, true );
+		}
+	}
+
+	/**
+	 * Detach the rows and their revisions from an account that is about to go.
+	 *
+	 * Las revisiones son del tipo `revision`, que el núcleo borra con la cuenta
+	 * o pasa a nombre de otra. Sin autor no las toca: el historial conserva qué
+	 * y cuándo, y de quién dice que la cuenta ya no existe, como el de la
+	 * solicitud.
+	 *
+	 * @param int $user_id Account about to be deleted, or removed from this site.
+	 * @return void
+	 */
+	public static function on_delete_user( $user_id ): void {
+		global $wpdb;
+		// ponytail: en un multisitio también al quitar la cuenta de este sitio
+		// sin borrarla, y ahí se pierde un nombre que se podría conservar.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- una vez, al borrar una cuenta; el núcleo no busca revisiones por el tipo de su entrada.
+		$ids = $wpdb->get_col(
+			$wpdb->prepare(
+				"SELECT r.ID FROM $wpdb->posts r LEFT JOIN $wpdb->posts p ON p.ID = r.post_parent
+				WHERE r.post_author = %d AND ( r.post_type = %s OR ( r.post_type = 'revision' AND p.post_type = %s ) )",
+				(int) $user_id,
+				PlanItemPostType::POST_TYPE,
+				PlanItemPostType::POST_TYPE
+			)
+		);
+		foreach ( $ids as $id ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- `wp_update_post()` dejaría otra revisión, a nombre de quien borra la cuenta.
+			$wpdb->update( $wpdb->posts, array( 'post_author' => 0 ), array( 'ID' => (int) $id ) );
+			clean_post_cache( (int) $id );
 		}
 	}
 

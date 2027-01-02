@@ -186,6 +186,112 @@ class Test_Plan_Form extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Un envío caducado no deja la acción en blanco en el formulario: se repinta
+	 * lo guardado, que es lo que un segundo envío daría por bueno.
+	 */
+	public function test_an_expired_submit_repaints_what_is_stored() {
+		list( $direccion, $solicitud ) = $this->solicitud();
+		$this->acting_as( $direccion );
+		$id   = (int) Plan::add(
+			$solicitud,
+			array(
+				'answers' => array(
+					'q1' => 'Huerto escolar',
+					'q2' => '25',
+				),
+			)
+		)['id'];
+		$_GET = array(
+			PlanForm::ARG_APPLICATION => (string) $solicitud,
+			PlanForm::ARG_ITEM        => (string) $id,
+		);
+		$this->post(
+			array(
+				PlanForm::FIELD_OP          => PlanForm::OP_CHANGE,
+				PlanForm::FIELD_APPLICATION => (string) $solicitud,
+				PlanForm::FIELD_ITEM        => (string) $id,
+				PlanForm::FIELD_PRINT       => (string) Plan::items( $solicitud )[ $id ]['print'],
+				ApplyForm::FIELD_ANSWERS    => array( 'q1' => 'Otra cosa' ),
+			),
+			'un-nonce-de-otra-cosa',
+			PlanForm::NONCE_FIELD
+		);
+
+		$this->assertNull( $this->exit_url( array( PlanForm::class, 'handle' ) ) );
+		$html = PlanForm::render();
+		$this->assertStringContainsString( 'caducó', $html );
+		$this->assertMatchesRegularExpression( '#<textarea id="prc-q-q1"[^>]*>\s*Huerto escolar\s*</textarea>#', $html );
+		$this->assertStringContainsString( 'value="25"', $html );
+	}
+
+	/**
+	 * Dos campos con el mismo rótulo salen los dos, cada uno con lo suyo.
+	 */
+	public function test_fields_with_the_same_label_are_both_shown() {
+		list( $direccion, $solicitud ) = $this->solicitud();
+		update_post_meta(
+			(int) wp_get_post_parent_id( $solicitud ),
+			ProcedureMetaKeys::PLAN_SPEC,
+			array(
+				'enabled' => true,
+				'fields'  => array(
+					array(
+						'label' => 'Nombre',
+						'type'  => 'text',
+					),
+					array(
+						'label' => 'Nombre',
+						'type'  => 'text',
+					),
+				),
+			)
+		);
+		$this->acting_as( $direccion );
+		Plan::add(
+			$solicitud,
+			array(
+				'answers' => array(
+					'q1' => 'Uno',
+					'q2' => 'Dos',
+				),
+			)
+		);
+
+		$_GET = array( PlanForm::ARG_APPLICATION => (string) $solicitud );
+		$html = PlanForm::render();
+		$this->assertStringContainsString( '<dd>Uno</dd>', $html );
+		$this->assertStringContainsString( '<dd>Dos</dd>', $html );
+	}
+
+	/**
+	 * Quien solo lee el plan también lee su historial: el de cada acción y
+	 * quién quitó las que ya no están.
+	 */
+	public function test_whoever_only_reads_sees_the_history_and_the_removed_rows() {
+		list( $direccion, $solicitud ) = $this->solicitud();
+		$this->acting_as( $direccion );
+		$viva    = (int) Plan::add( $solicitud, array( 'answers' => array( 'q1' => 'Huerto escolar' ) ) )['id'];
+		$quitada = (int) Plan::add( $solicitud, array( 'answers' => array( 'q1' => 'Recreos activos' ) ) )['id'];
+		Plan::remove( $solicitud, $quitada, (string) Plan::items( $solicitud )[ $quitada ]['print'] );
+		$nombre = (string) get_userdata( $direccion )->display_name;
+
+		$this->acting_as( (int) get_post_field( 'post_author', (int) wp_get_post_parent_id( $solicitud ) ) );
+		$_GET = array( PlanForm::ARG_APPLICATION => (string) $solicitud );
+		$html = PlanForm::render();
+		$this->assertStringContainsString( 'Acciones del plan (1)', $html );
+		$this->assertStringContainsString( 'Acciones quitadas (1)', $html );
+		$this->assertStringContainsString( 'Recreos activos', $html );
+		$this->assertStringContainsString( $nombre, $html, 'Dice quién la quitó.' );
+		$this->assertStringNotContainsString( 'Historial de la acción', $html );
+
+		$_GET[ PlanForm::ARG_ITEM ] = (string) $viva;
+		$html                       = PlanForm::render();
+		$this->assertStringContainsString( 'Historial de la acción', $html );
+		$this->assertStringContainsString( 'Añadió la acción', $html );
+		$this->assertStringNotContainsString( PlanForm::NONCE_FIELD, $html, 'Leer el historial no da formularios.' );
+	}
+
+	/**
 	 * El centro ve sus acciones, el formulario de añadir y, al editar una, su historial.
 	 */
 	public function test_the_school_sees_its_rows_the_form_and_the_history() {

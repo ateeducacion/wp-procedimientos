@@ -1385,14 +1385,18 @@ final class ProcedureAccess {
 	 * Whether the user may read the work plan of this application.
 	 *
 	 * El centro de la solicitud y quien la revisa, si el procedimiento pide
-	 * plan. Un plan cerrado se sigue leyendo.
+	 * plan. Un plan cerrado se sigue leyendo, también por quien lo revisaba:
+	 * un histórico ya no se revisa ({@see can_review()}), pero leer no es
+	 * revisar, y su taller sigue enlazando el plan.
 	 *
 	 * @param int $user_id        User ID.
 	 * @param int $application_id Application ID.
 	 * @return bool
 	 */
 	public static function can_view_plan( int $user_id, int $application_id ): bool {
-		if ( ! self::can_view_application( $user_id, $application_id, self::VIEW_OWN ) && ! ( 'publish' === get_post_status( $application_id ) && self::can_review( $user_id, $application_id ) ) ) {
+		$revisa = $user_id > 0 && 'publish' === get_post_status( $application_id )
+			&& user_can( $user_id, self::CAP_REVIEW ) && self::in_scope( $user_id, $application_id );
+		if ( ! $revisa && ! self::can_view_application( $user_id, $application_id, self::VIEW_OWN ) ) {
 			return false;
 		}
 		$spec = PlanSpec::sanitize( get_post_meta( (int) wp_get_post_parent_id( $application_id ), ProcedureMetaKeys::PLAN_SPEC, true ) );

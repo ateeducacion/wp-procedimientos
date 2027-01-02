@@ -290,3 +290,49 @@ de las preguntas de la solicitud, cuyos `id` salen de la clave del campo.
   PR aparte.
 - Quien coordina sin ser equipo directivo todavía no entra: el acceso por
   lista de personas es el PR siguiente.
+
+## Adenda — 2027-01-02 (#172)
+
+Cuatro cosas que la primera revisión del PR encontró y que cambian lo dicho
+arriba.
+
+**Dos guardados a la vez pueden perder uno del historial.** Arriba se dice que
+el guardado que pierde «no se pierde: queda como revisión, con su autor». No
+está garantizado. WordPress hace la revisión después de escribir, y le copia
+la meta que la entrada tiene guardada en ese momento
+(`wp_save_revisioned_meta_fields()`, `wp-includes/revision.php`), no la que
+escribió esa petición. Si el otro guardado cae entre la escritura y la
+revisión, la revisión del primero lleva los datos del segundo, y el segundo
+ya no deja la suya porque no encuentra diferencias. Queda una sola línea en
+el historial, con los datos de quien ganó a nombre de quien perdió. La
+ventana son los milisegundos que separan las dos cosas dentro de una
+petición; el remedio sigue siendo el `UPDATE` condicionado, y sigue sin
+hacerse.
+
+**Borrar una cuenta ya no se lleva el historial, pero sí el nombre.** Las
+revisiones son del tipo `revision`, que el núcleo registra con
+`delete_with_user`: `wp_delete_user()` borra las de la cuenta, o las pasa a
+nombre de quien herede su contenido. `Plan::on_delete_user()` escucha
+`delete_user` —y `remove_user_from_blog`, para un multisitio— y antes deja sin
+autor las acciones y las revisiones de esa cuenta. El historial conserva qué
+y cuándo, y de quién dice «Una cuenta que ya no existe», igual que el de la
+solicitud. Dos contras: es la única consulta directa a la base de datos del
+aplicativo, porque el núcleo no busca revisiones por el tipo de su entrada; y
+el camino del multisitio no lo ejercita ninguna prueba, que corren en un
+sitio único. En un multisitio, además, quitar una cuenta de ese sitio sin
+borrarla también le quita el nombre en el historial.
+
+**El historial lo lee quien lee el plan.** Arriba se dice que se pinta debajo
+del formulario de la acción que se edita, lo que dejaba sin historial a quien
+revisa y, con el plan cerrado, también al centro. Ahora quien no escribe
+tiene en cada acción un enlace «Ver el historial». Y la pantalla lista las
+acciones quitadas, con cuándo se quitó cada una y quién: antes quedaba
+guardado y no se veía en ningún sitio. Restaurarlas sigue sin poderse.
+
+**Quien revisa lee el plan de un procedimiento histórico.** Un histórico ya
+no se revisa (`ProcedureAccess::can_review()`), y `can_view_plan()` preguntaba
+por eso: el taller seguía enlazando el plan y el enlace llevaba a «no
+existe». Leer el plan pide ahora la capacidad de revisar y el ámbito, sin el
+cierre. Escribirlo sigue cerrado para todos.
+
+Asistencia de IA: Claude Code, claude-fable-5-2.

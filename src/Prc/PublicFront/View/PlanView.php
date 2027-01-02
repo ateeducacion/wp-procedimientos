@@ -41,17 +41,16 @@ final class PlanView {
 		$body .= '' !== (string) $m['back']
 			? '<p class="prc-volver"><a href="' . esc_url( (string) $m['back'] ) . '">Volver a las solicitudes</a></p>'
 			: '';
-		$body .= self::rows( $m );
-		if ( ! empty( $m['can_edit'] ) ) {
-			$body .= self::form( $m ) . self::history( (array) $m['history'] );
-		} else {
-			$body .= Shell::notice( 'aviso', (string) $m['why'] );
-		}
+		$body .= self::rows( $m ) . self::removed( (array) $m['removed'] );
+		$body .= ! empty( $m['can_edit'] ) ? self::form( $m ) : Shell::notice( 'aviso', (string) $m['why'] );
+		// El historial de la acción que se mira lo lee también quien no escribe.
+		$body .= self::history( (array) $m['history'] );
 		return Shell::render( 'Plan de trabajo', trim( (string) $m['title'] . ' · ' . (string) $m['centre'], ' ·' ), $body );
 	}
 
 	/**
-	 * The rows of the plan, each with what it says and, when it can be written, its buttons.
+	 * The rows of the plan, each with what it says and its buttons: to edit or
+	 * remove it, or, for whoever only reads, the link to its history.
 	 *
 	 * @param array<string, mixed> $m Model.
 	 * @return string
@@ -79,21 +78,19 @@ final class PlanView {
 							<?php if ( $grupos ) : ?>
 								<th class="prc-th" scope="col">Grupo</th>
 							<?php endif; ?>
-							<?php if ( $editable ) : ?>
-								<th class="prc-th" scope="col">Editar o quitar</th>
-							<?php endif; ?>
+							<th class="prc-th" scope="col"><?php echo $editable ? 'Editar o quitar' : 'Historial'; ?></th>
 						</tr>
 					</thead>
 					<tbody>
 						<?php foreach ( $filas as $fila ) : ?>
-							<tr<?php echo (int) $fila['id'] === (int) $m['editing'] ? ' class="prc-subsanar"' : ''; ?>>
+							<tr<?php echo (int) $fila['id'] === (int) $m['viewing'] ? ' class="prc-subsanar"' : ''; ?>>
 								<th scope="row" class="prc-celda prc-celda--titulo">
 									<details>
 										<summary><?php echo esc_html( (string) $fila['title'] ); ?></summary>
 										<dl class="prc-respuestas">
-											<?php foreach ( (array) $fila['data'] as $rotulo => $texto ) : ?>
-												<dt><?php echo esc_html( (string) $rotulo ); ?></dt>
-												<dd><?php echo nl2br( esc_html( (string) $texto ) ); ?></dd>
+											<?php foreach ( (array) $fila['data'] as $dato ) : ?>
+												<dt><?php echo esc_html( (string) $dato['label'] ); ?></dt>
+												<dd><?php echo nl2br( esc_html( (string) $dato['text'] ) ); ?></dd>
 											<?php endforeach; ?>
 										</dl>
 									</details>
@@ -103,6 +100,8 @@ final class PlanView {
 								<?php endif; ?>
 								<?php if ( $editable ) : ?>
 									<td class="prc-celda" data-rotulo="Editar o quitar"><?php echo self::remove_form( $m, (array) $fila ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- construido escapado. ?></td>
+								<?php else : ?>
+									<td class="prc-celda" data-rotulo="Historial"><a href="<?php echo esc_url( (string) $fila['edit'] ); ?>" title="<?php echo esc_attr( 'Ver el historial de «' . (string) $fila['title'] . '»' ); ?>">Ver el historial</a></td>
 								<?php endif; ?>
 							</tr>
 						<?php endforeach; ?>
@@ -210,16 +209,33 @@ final class PlanView {
 	}
 
 	/**
-	 * The history of the row being edited, newest first.
+	 * The removed rows: they stay stored, and here is when and who removed each.
+	 *
+	 * @param array<int, array<string, string>> $filas What PlanForm::model() put in `removed`.
+	 * @return string Empty when nothing was removed.
+	 */
+	private static function removed( array $filas ): string {
+		if ( array() === $filas ) {
+			return '';
+		}
+		$out = '<details class="prc-historial-caja"><summary class="prc-revision__abrir">' . esc_html( sprintf( 'Acciones quitadas (%d)', count( $filas ) ) ) . '</summary><ul class="prc-historial">';
+		foreach ( $filas as $fila ) {
+			$out .= '<li>' . esc_html( sprintf( '«%1$s» · quitada el %2$s · %3$s', $fila['title'], $fila['when'], $fila['who'] ) ) . '</li>';
+		}
+		return $out . '</ul></details>';
+	}
+
+	/**
+	 * The history of the row being looked at, newest first.
 	 *
 	 * @param array<int, array<string, string>> $entries What PlanForm::model() put in `history`.
-	 * @return string Empty when no row is being edited.
+	 * @return string Empty when no row is being looked at.
 	 */
 	private static function history( array $entries ): string {
 		if ( array() === $entries ) {
 			return '';
 		}
-		$out = '<details class="prc-historial-caja" open><summary class="prc-revision__abrir">Historial de la acción</summary><ol class="prc-historial">';
+		$out = '<details class="prc-historial-caja" id="' . esc_attr( PlanForm::HISTORY_ANCHOR ) . '" open><summary class="prc-revision__abrir">Historial de la acción</summary><ol class="prc-historial">';
 		foreach ( $entries as $entrada ) {
 			$out .= '<li>' . esc_html( implode( ' · ', array( $entrada['when'], $entrada['who'], $entrada['what'] ) ) ) . '</li>';
 		}

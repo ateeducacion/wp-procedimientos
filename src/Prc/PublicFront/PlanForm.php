@@ -59,6 +59,11 @@ final class PlanForm {
 	public const ANCHOR = 'prc-plan-accion';
 
 	/**
+	 * Id of the history of a row, and anchor the links of whoever only reads go to.
+	 */
+	public const HISTORY_ANCHOR = 'prc-plan-historial';
+
+	/**
 	 * What each notice code in the URL says, by operation.
 	 *
 	 * @var array<string, array{0:string, 1:string}>
@@ -260,27 +265,14 @@ final class PlanForm {
 		$filas        = Plan::items( $solicitud );
 		$porque       = ProcedureAccess::why_not_plan( $user_id, $solicitud );
 		$propia       = ProcedureAccess::can_view_application( $user_id, $solicitud, ProcedureAccess::VIEW_OWN );
-		$editada      = '' === $porque ? ( $filas[ $accion ] ?? null ) : null;
+		// La acción que se mira: quien escribe la edita; quien solo lee, lee su historial.
+		$vista   = $filas[ $accion ] ?? null;
+		$editada = '' === $porque ? $vista : null;
 		// Rechazado por la huella, el formulario se repinta con lo guardado
 		// ahora y su huella nueva, no con lo tecleado: así un segundo envío no
-		// pisa a ciegas el cambio de la otra cuenta.
-		$tecleado = '' !== self::$rejected && ! self::$stale ? self::row() : null;
-
-		// El orden de la lista: por grupo, como los declara el procedimiento.
-		$orden = array_flip( array_keys( $grupos ) );
-		uasort( $filas, static fn( array $a, array $b ): int => array( $orden[ $a['group'] ] ?? -1, $a['id'] ) <=> array( $orden[ $b['group'] ] ?? -1, $b['id'] ) );
-
-		$rows = array();
-		foreach ( $filas as $id => $fila ) {
-			$rows[] = array(
-				'id'    => (int) $id,
-				'title' => '' !== (string) $fila['title'] ? (string) $fila['title'] : 'Acción sin nombre',
-				'group' => (string) ( $grupos[ $fila['group'] ] ?? '' ),
-				'print' => (string) $fila['print'],
-				'data'  => self::data( $spec['fields'], (array) $fila['answers'] ),
-				'edit'  => self::url( $solicitud, array( self::ARG_ITEM => (int) $id ) ) . '#' . self::ANCHOR,
-			);
-		}
+		// pisa a ciegas el cambio de la otra cuenta. Y con el envío caducado,
+		// igual: lo tecleado no se puede leer, y en blanco lo borraría.
+		$tecleado = '' !== self::$rejected && ! self::$stale && self::nonce_ok() ? self::row() : null;
 
 		return array(
 			'aviso'          => '',
@@ -291,13 +283,14 @@ final class PlanForm {
 			'url'            => self::url( $solicitud ),
 			'fields'         => $spec['fields'],
 			'groups'         => $grupos,
-			'rows'           => $rows,
+			'rows'           => self::rows( $solicitud, $filas, $spec['fields'], $grupos, '' === $porque ? self::ANCHOR : self::HISTORY_ANCHOR ),
 			'max'            => PlanSpec::MAX_ITEMS,
 			'can_edit'       => '' === $porque,
 			// A quien revisa no se le explica por qué no escribe: el plan es del centro.
 			'why'            => $propia ? $porque : '',
 			'flash'          => self::flash( $hecho ),
 			'invalid'        => self::$invalid,
+			'viewing'        => null !== $vista ? (int) $vista['id'] : 0,
 			'editing'        => null !== $editada ? (int) $editada['id'] : 0,
 			'print'          => null !== $editada ? (string) $editada['print'] : '',
 			'form'           => $tecleado ?? ( null !== $editada
@@ -309,8 +302,67 @@ final class PlanForm {
 					'group'   => '',
 					'answers' => array(),
 				) ),
-			'history'        => null !== $editada ? self::history( (int) $editada['id'] ) : array(),
+			'history'        => null !== $vista ? self::history( (int) $vista['id'] ) : array(),
+			'removed'        => self::removed( $solicitud ),
 		);
+	}
+
+	/**
+	 * The rows as the list shows them, by group, in the order the procedure declares them.
+	 *
+	 * @param int                              $solicitud Application post ID.
+	 * @param array<int, array<string, mixed>> $filas     Rows of {@see Plan::items()}.
+	 * @param array<int, array<string, mixed>> $fields    Fields of the plan.
+	 * @param array<string, string>            $grupos    Group key => label.
+	 * @param string                           $anchor    Where the link of each row lands: the form, or the history.
+	 * @return array<int, array<string, mixed>>
+	 */
+	private static function rows( int $solicitud, array $filas, array $fields, array $grupos, string $anchor ): array {
+		$orden = array_flip( array_keys( $grupos ) );
+		uasort( $filas, static fn( array $a, array $b ): int => array( $orden[ $a['group'] ] ?? -1, $a['id'] ) <=> array( $orden[ $b['group'] ] ?? -1, $b['id'] ) );
+
+		$rows = array();
+		foreach ( $filas as $id => $fila ) {
+			$rows[] = array(
+				'id'    => (int) $id,
+				'title' => self::name( $fila ),
+				'group' => (string) ( $grupos[ $fila['group'] ] ?? '' ),
+				'print' => (string) $fila['print'],
+				'data'  => self::data( $fields, (array) $fila['answers'] ),
+				'edit'  => self::url( $solicitud, array( self::ARG_ITEM => (int) $id ) ) . '#' . $anchor,
+			);
+		}
+		return $rows;
+	}
+
+	/**
+	 * What a row is called on the screen.
+	 *
+	 * @param array<string, mixed> $fila Row of {@see Plan::items()}.
+	 * @return string
+	 */
+	private static function name( array $fila ): string {
+		return '' !== (string) $fila['title'] ? (string) $fila['title'] : 'Acción sin nombre';
+	}
+
+	/**
+	 * The removed rows of a plan: what each was called, and when and who removed it.
+	 *
+	 * @param int $application_id Application post ID.
+	 * @return array<int, array{title:string, when:string, who:string}>
+	 */
+	private static function removed( int $application_id ): array {
+		$out = array();
+		foreach ( Plan::items( $application_id, true ) as $id => $fila ) {
+			// La baja es lo último de su historial.
+			$baja  = self::history( (int) $id )[0] ?? array();
+			$out[] = array(
+				'title' => self::name( $fila ),
+				'when'  => (string) ( $baja['when'] ?? '' ),
+				'who'   => (string) ( $baja['who'] ?? '' ),
+			);
+		}
+		return $out;
 	}
 
 	/**
@@ -318,14 +370,17 @@ final class PlanForm {
 	 *
 	 * @param array<int, array<string, mixed>> $fields  Fields of the plan.
 	 * @param array<string, mixed>             $answers Answers of the row.
-	 * @return array<string, string> Label => text; only what was answered.
+	 * @return array<int, array{label:string, text:string}> Only what was answered; two fields may share a label.
 	 */
 	private static function data( array $fields, array $answers ): array {
 		$out = array();
 		foreach ( $fields as $campo ) {
 			$respuesta = $answers[ (string) $campo['key'] ] ?? null;
 			if ( ProcedureQuestions::is_answer( $respuesta ) ) {
-				$out[ (string) $campo['label'] ] = ProcedureQuestions::as_text( $campo, $respuesta );
+				$out[] = array(
+					'label' => (string) $campo['label'],
+					'text'  => ProcedureQuestions::as_text( $campo, $respuesta ),
+				);
 			}
 		}
 		return $out;

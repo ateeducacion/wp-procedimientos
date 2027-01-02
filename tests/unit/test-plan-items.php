@@ -305,6 +305,47 @@ class Test_Plan_Items extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Quien revisa sigue leyendo el plan de un procedimiento histórico, aunque ya no lo revise.
+	 */
+	public function test_whoever_reviews_still_reads_the_plan_of_an_archived_procedure() {
+		$procedimiento = $this->procedimiento( array( ProcedureMetaKeys::ARCHIVED => true ) );
+		$gestion       = (int) get_post_field( 'post_author', $procedimiento );
+		$solicitud     = $this->application( $procedimiento, $this->school_head( 'C0001' ) );
+
+		$this->assertFalse( ProcedureAccess::can_review( $gestion, $solicitud ), 'Un histórico ya no se revisa.' );
+		$this->assertTrue( ProcedureAccess::can_view_plan( $gestion, $solicitud ), 'Leer no es revisar.' );
+		$this->assertFalse( ProcedureAccess::can_view_plan( $this->manager( array( $this->area( 'Otro ámbito' ) ) ), $solicitud ), 'El ámbito sigue contando.' );
+		$this->assertFalse( user_can( $gestion, ProcedureAccess::CAP_EDIT_PLAN, $solicitud ) );
+	}
+
+	/**
+	 * Borrar una cuenta, reasignando su contenido o no, no se lleva el historial
+	 * ni se lo atribuye a otra: queda qué y cuándo, sin quién.
+	 */
+	public function test_deleting_an_account_keeps_the_history_without_crediting_another() {
+		require_once ABSPATH . 'wp-admin/includes/user.php';
+		$procedimiento = $this->procedimiento();
+		$gestion       = (int) get_post_field( 'post_author', $procedimiento );
+		$direccion     = $this->school_head( 'C0001' );
+		$jefatura      = $this->school_head( 'C0001' );
+		$solicitud     = $this->application( $procedimiento, $direccion );
+
+		$this->acting_as( $direccion );
+		$id = (int) Plan::add( $solicitud, $this->accion() )['id'];
+		$this->acting_as( $jefatura );
+		Plan::change( $solicitud, $id, (string) Plan::items( $solicitud )[ $id ]['print'], $this->accion( array( 'q2' => '30' ) ) );
+
+		wp_delete_user( $direccion );
+		$historial = Plan::history( $id );
+		$this->assertSame( array( Plan::CHANGED, Plan::ADDED ), array_column( $historial, 'event' ), 'El alta sigue en el historial.' );
+		$this->assertSame( array( $jefatura, 0 ), array_column( $historial, 'user' ) );
+
+		wp_delete_user( $jefatura, $gestion );
+		$this->assertSame( array( 0, 0 ), array_column( Plan::history( $id ), 'user' ), 'No pasa a nombre de quien hereda el contenido.' );
+		$this->assertArrayHasKey( $id, Plan::items( $solicitud ) );
+	}
+
+	/**
 	 * Las puertas del núcleo siguen cerradas: nadie edita ni borra una acción por fuera.
 	 */
 	public function test_core_doors_stay_shut() {

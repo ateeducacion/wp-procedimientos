@@ -755,6 +755,8 @@ final class Shell {
 							</span>
 						</summary>
 						<div class="prc-yo-menu">
+							<?php // En pantalla estrecha la cabecera solo deja las iniciales: el nombre se repite aquí, y el CSS lo enseña solo entonces. ?>
+							<span class="prc-yo-quien"><?php echo esc_html( $usuario->display_name ); ?></span>
 							<?php if ( ProcedureAccess::is_manager() ) : ?>
 								<a href="<?php echo esc_url( admin_url( 'edit.php?post_type=' . ProcedurePostType::POST_TYPE . '&page=' . Settings::PAGE ) ); ?>">Ajustes del aplicativo</a>
 							<?php endif; ?>

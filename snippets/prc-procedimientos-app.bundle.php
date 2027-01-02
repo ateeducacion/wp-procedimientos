@@ -12596,6 +12596,8 @@ final class Shell {
 							</span>
 						</summary>
 						<div class="prc-yo-menu">
+							<?php ?>
+							<span class="prc-yo-quien"><?php echo esc_html( $usuario->display_name ); ?></span>
 							<?php if ( ProcedureAccess::is_manager() ) : ?>
 								<a href="<?php echo esc_url( admin_url( 'edit.php?post_type=' . ProcedurePostType::POST_TYPE . '&page=' . Settings::PAGE ) ); ?>">Ajustes del aplicativo</a>
 							<?php endif; ?>
@@ -40615,6 +40617,9 @@ html:has(> body.prc-app) { overflow-x: clip; }
 }
 .prc-yo-menu a { padding: 10px 12px; border-radius: 8px; color: var(--prc-texto); text-decoration: none; font-size: 14px; }
 .prc-yo-menu a:hover { background: var(--prc-sup-2); color: var(--prc-pri); }
+/* El nombre dentro del menú: solo en pantalla estrecha, donde la cabecera
+   se queda con las iniciales. */
+.prc-yo-quien { display: none; padding: 10px 12px; font-size: 14px; font-weight: 600; color: var(--prc-texto); }
 
 /* --- el menú -------------------------------------------------------------
 
@@ -41321,6 +41326,7 @@ body.prc-app .prc-btn-borrar {
   .prc-marca { display: none; }
   .prc-marca-app { margin-left: 0; padding-left: 0; border-left: 0; font-size: 16px; }
   .prc-yo-txt { display: none; }
+  .prc-yo-quien { display: block; }
   .prc-yo > summary { padding: 0; }
   .prc-yo-ava { width: 40px; height: 40px; }
   .prc-logo { width: 78px; height: 45px; }

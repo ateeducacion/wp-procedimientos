@@ -609,6 +609,9 @@ class Test_Shell extends WP_UnitTestCase {
 
 		$this->assertStringContainsString( 'Nora Ejemplo', $html );
 		$this->assertStringContainsString( '>Salir</a>', $html );
+		// En una pantalla estrecha la cabecera solo deja las iniciales: el
+		// nombre se repite dentro del menú, que es lo que el CSS enseña ahí.
+		$this->assertMatchesRegularExpression( '#<div class="prc-yo-menu">\s*<span class="prc-yo-quien">Nora Ejemplo</span>#', $html );
 		$this->assertStringNotContainsString( 'prc-yo-r', $html, 'sin perfil no hay renglones vacíos de perfil y ámbito' );
 		$this->assertStringNotContainsString( '>Acceder<', $html );
 	}

@@ -434,3 +434,30 @@ versiones de una fila sin datos de personas, y no caben en un registro con
 tope.
 
 Asistencia de IA: Claude Code, claude-fable-5-2.
+
+## Adenda — 2027-01-02 (la copia de datos ya se lleva el historial)
+
+La adenda anterior dejó anotado que la copia de datos no se llevaba el
+historial del plan y que el arreglo iba en la herramienta de copia. Está
+hecho: desde la versión 0.4.0 del cliente de Code Snippets, la copia guarda
+las revisiones de las entradas del aplicativo en un fichero aparte,
+`revisions.json`, porque la exportación de WordPress sigue sin sacarlas. De
+cada revisión van su entrada, quién la hizo, las fechas, el contenido y todas
+sus metas. Los autoguardados se quedan fuera.
+
+Medido en el entorno local, con los mismos datos de la medida anterior: 7
+acciones y 11 revisiones guardadas. La copia trae las 7 entradas y las 11
+revisiones, todas con su `prc_plan_row`, que es lo que lee `Plan::history()`.
+
+Dos condiciones, las dos del sitio de destino y no de este repositorio:
+
+- El snippet «Copia de datos (solo lectura)» instalado allí tiene que ser el
+  de la 0.4.0 o posterior. Con uno anterior la copia se hace igual, sin las
+  revisiones, y lo avisa en `omitted`.
+- Nada restaura la copia sola. Devolver un historial a un sitio es volver a
+  insertar esas revisiones con su meta.
+
+Lo de la limpieza de revisiones no cambia: sigue siendo una regla de
+operación.
+
+Asistencia de IA: Claude Code, claude-fable-5-2.

@@ -209,7 +209,8 @@ final class PlanView {
 	}
 
 	/**
-	 * The removed rows: they stay stored, and here is when and who removed each.
+	 * The removed rows: they stay stored, and here is when and who removed
+	 * each, with the link to its whole history.
 	 *
 	 * @param array<int, array<string, string>> $filas What PlanForm::model() put in `removed`.
 	 * @return string Empty when nothing was removed.
@@ -220,7 +221,8 @@ final class PlanView {
 		}
 		$out = '<details class="prc-historial-caja"><summary class="prc-revision__abrir">' . esc_html( sprintf( 'Acciones quitadas (%d)', count( $filas ) ) ) . '</summary><ul class="prc-historial">';
 		foreach ( $filas as $fila ) {
-			$out .= '<li>' . esc_html( sprintf( '«%1$s» · quitada el %2$s · %3$s', $fila['title'], $fila['when'], $fila['who'] ) ) . '</li>';
+			$out .= '<li>' . esc_html( sprintf( '«%1$s» · quitada el %2$s · %3$s', $fila['title'], $fila['when'], $fila['who'] ) )
+				. ' · <a href="' . esc_url( $fila['history'] ) . '">Ver el historial</a></li>';
 		}
 		return $out . '</ul></details>';
 	}

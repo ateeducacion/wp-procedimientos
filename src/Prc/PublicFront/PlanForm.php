@@ -265,9 +265,11 @@ final class PlanForm {
 		$filas        = Plan::items( $solicitud );
 		$porque       = ProcedureAccess::why_not_plan( $user_id, $solicitud );
 		$propia       = ProcedureAccess::can_view_application( $user_id, $solicitud, ProcedureAccess::VIEW_OWN );
-		// La acción que se mira: quien escribe la edita; quien solo lee, lee su historial.
-		$vista   = $filas[ $accion ] ?? null;
-		$editada = '' === $porque ? $vista : null;
+		$quitadas     = Plan::items( $solicitud, true );
+		// La acción que se mira: quien escribe la edita; quien solo lee, lee su
+		// historial. Una quitada solo se lee, la mire quien la mire.
+		$vista   = $filas[ $accion ] ?? $quitadas[ $accion ] ?? null;
+		$editada = '' === $porque ? ( $filas[ $accion ] ?? null ) : null;
 		// Rechazado por la huella, el formulario se repinta con lo guardado
 		// ahora y su huella nueva, no con lo tecleado: así un segundo envío no
 		// pisa a ciegas el cambio de la otra cuenta. Y con el envío caducado,
@@ -303,7 +305,7 @@ final class PlanForm {
 					'answers' => array(),
 				) ),
 			'history'        => null !== $vista ? self::history( (int) $vista['id'] ) : array(),
-			'removed'        => self::removed( $solicitud ),
+			'removed'        => self::removed( $solicitud, $quitadas ),
 		);
 	}
 
@@ -346,20 +348,23 @@ final class PlanForm {
 	}
 
 	/**
-	 * The removed rows of a plan: what each was called, and when and who removed it.
+	 * The removed rows of a plan: what each was called, when and who removed
+	 * it, and where its whole history is read.
 	 *
-	 * @param int $application_id Application post ID.
-	 * @return array<int, array{title:string, when:string, who:string}>
+	 * @param int                              $application_id Application post ID.
+	 * @param array<int, array<string, mixed>> $filas          Removed rows of {@see Plan::items()}.
+	 * @return array<int, array{title:string, when:string, who:string, history:string}>
 	 */
-	private static function removed( int $application_id ): array {
+	private static function removed( int $application_id, array $filas ): array {
 		$out = array();
-		foreach ( Plan::items( $application_id, true ) as $id => $fila ) {
+		foreach ( $filas as $id => $fila ) {
 			// La baja es lo último de su historial.
 			$baja  = self::history( (int) $id )[0] ?? array();
 			$out[] = array(
-				'title' => self::name( $fila ),
-				'when'  => (string) ( $baja['when'] ?? '' ),
-				'who'   => (string) ( $baja['who'] ?? '' ),
+				'title'   => self::name( $fila ),
+				'when'    => (string) ( $baja['when'] ?? '' ),
+				'who'     => (string) ( $baja['who'] ?? '' ),
+				'history' => self::url( $application_id, array( self::ARG_ITEM => (int) $id ) ) . '#' . self::HISTORY_ANCHOR,
 			);
 		}
 		return $out;

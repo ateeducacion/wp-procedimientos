@@ -355,3 +355,30 @@ formulario de acceso se va con la solicitud o el procedimiento de la pantalla,
 para volver a la misma.
 
 Asistencia de IA: Claude Code, claude-fable-5-2.
+
+## Adenda — 2027-01-02 (#172, segunda revisión)
+
+**El historial de una acción quitada también se lee.** La primera adenda dejó
+la lista de acciones quitadas con cuándo se quitó cada una y quién, pero sin
+sus revisiones anteriores. Cada línea lleva ahora «Ver el historial», que
+enseña el de esa acción entero, a quien escribe el plan y a quien solo lo lee.
+Una acción quitada no se edita ni se restaura: mirarla no pinta su formulario.
+
+**Borrar una cuenta desde la administración de la red puede no pasar por
+aquí.** La primera adenda dice que el camino del multisitio no lo ejercita
+ninguna prueba. Es más que eso. `wpmu_delete_user()`
+(`wp-admin/includes/ms.php`) corre en la petición de la administración de la
+red: cambia a cada sitio de la cuenta, la quita de él y borra todo lo que
+firmaba allí. `Plan::on_delete_user()` solo escucha si el código del
+aplicativo está cargado en esa petición, y `switch_to_blog()` no carga el de
+otro sitio. Con el aplicativo activo solo en su subsitio, ese borrado no
+avisa a nadie y se lleva las acciones y las revisiones de la cuenta.
+
+No tiene arreglo desde el aplicativo, que no está donde ocurre. Y no es solo
+del plan: por el mismo camino se van las solicitudes que firmaba esa cuenta,
+que son un tipo de contenido propio y no pasan por la papelera. Es una regla
+de operación para un destino multisitio: una cuenta que ha usado el
+aplicativo se quita desde su sitio, no se borra desde la red, salvo que el
+código esté activo para toda la red.
+
+Asistencia de IA: Claude Code, claude-fable-5-2.

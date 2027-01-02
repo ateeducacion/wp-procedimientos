@@ -31382,13 +31382,15 @@ final class PlanView {
 
 
 
+
 	private static function removed( array $filas ): string {
 		if ( array() === $filas ) {
 			return '';
 		}
 		$out = '<details class="prc-historial-caja"><summary class="prc-revision__abrir">' . esc_html( sprintf( 'Acciones quitadas (%d)', count( $filas ) ) ) . '</summary><ul class="prc-historial">';
 		foreach ( $filas as $fila ) {
-			$out .= '<li>' . esc_html( sprintf( '«%1$s» · quitada el %2$s · %3$s', $fila['title'], $fila['when'], $fila['who'] ) ) . '</li>';
+			$out .= '<li>' . esc_html( sprintf( '«%1$s» · quitada el %2$s · %3$s', $fila['title'], $fila['when'], $fila['who'] ) )
+				. ' · <a href="' . esc_url( $fila['history'] ) . '">Ver el historial</a></li>';
 		}
 		return $out . '</ul></details>';
 	}
@@ -34217,9 +34219,11 @@ final class PlanForm {
 		$filas        = Plan::items( $solicitud );
 		$porque       = ProcedureAccess::why_not_plan( $user_id, $solicitud );
 		$propia       = ProcedureAccess::can_view_application( $user_id, $solicitud, ProcedureAccess::VIEW_OWN );
+		$quitadas     = Plan::items( $solicitud, true );
 
-		$vista   = $filas[ $accion ] ?? null;
-		$editada = '' === $porque ? $vista : null;
+
+		$vista   = $filas[ $accion ] ?? $quitadas[ $accion ] ?? null;
+		$editada = '' === $porque ? ( $filas[ $accion ] ?? null ) : null;
 
 
 
@@ -34255,7 +34259,7 @@ final class PlanForm {
 					'answers' => array(),
 				) ),
 			'history'        => null !== $vista ? self::history( (int) $vista['id'] ) : array(),
-			'removed'        => self::removed( $solicitud ),
+			'removed'        => self::removed( $solicitud, $quitadas ),
 		);
 	}
 
@@ -34303,15 +34307,18 @@ final class PlanForm {
 
 
 
-	private static function removed( int $application_id ): array {
+
+
+	private static function removed( int $application_id, array $filas ): array {
 		$out = array();
-		foreach ( Plan::items( $application_id, true ) as $id => $fila ) {
+		foreach ( $filas as $id => $fila ) {
 
 			$baja  = self::history( (int) $id )[0] ?? array();
 			$out[] = array(
-				'title' => self::name( $fila ),
-				'when'  => (string) ( $baja['when'] ?? '' ),
-				'who'   => (string) ( $baja['who'] ?? '' ),
+				'title'   => self::name( $fila ),
+				'when'    => (string) ( $baja['when'] ?? '' ),
+				'who'     => (string) ( $baja['who'] ?? '' ),
+				'history' => self::url( $application_id, array( self::ARG_ITEM => (int) $id ) ) . '#' . self::HISTORY_ANCHOR,
 			);
 		}
 		return $out;

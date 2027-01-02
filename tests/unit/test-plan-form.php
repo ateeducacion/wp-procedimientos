@@ -292,6 +292,33 @@ class Test_Plan_Form extends WP_UnitTestCase {
 	}
 
 	/**
+	 * El historial de una acción quitada se sigue leyendo, desde su línea de
+	 * «Acciones quitadas»: lo lee el centro y quien revisa, y ninguno la edita.
+	 */
+	public function test_the_history_of_a_removed_row_is_read_and_never_edited() {
+		list( $direccion, $solicitud ) = $this->solicitud();
+		$this->acting_as( $direccion );
+		$quitada = (int) Plan::add( $solicitud, array( 'answers' => array( 'q1' => 'Recreos activos' ) ) )['id'];
+		Plan::remove( $solicitud, $quitada, (string) Plan::items( $solicitud )[ $quitada ]['print'] );
+		$revisa = (int) get_post_field( 'post_author', (int) wp_get_post_parent_id( $solicitud ) );
+
+		foreach ( array( $direccion, $revisa ) as $quien ) {
+			$this->acting_as( $quien );
+			$_GET = array( PlanForm::ARG_APPLICATION => (string) $solicitud );
+			$html = PlanForm::render();
+			$this->assertMatchesRegularExpression( '/Recreos activos.*' . PlanForm::ARG_ITEM . '=' . $quitada . '#' . PlanForm::HISTORY_ANCHOR . '"[^>]*>Ver el historial/s', $html );
+
+			$_GET[ PlanForm::ARG_ITEM ] = (string) $quitada;
+			$html                       = PlanForm::render();
+			$this->assertStringContainsString( 'Historial de la acción', $html );
+			$this->assertStringContainsString( 'Añadió la acción', $html );
+			$this->assertStringContainsString( 'Quitó la acción', $html );
+			$this->assertStringNotContainsString( 'value="' . PlanForm::OP_CHANGE . '"', $html, 'Una acción quitada no se edita.' );
+			$this->assertStringNotContainsString( 'name="' . PlanForm::FIELD_PRINT . '"', $html, 'Ni lleva la huella con que se cambiaría.' );
+		}
+	}
+
+	/**
 	 * El centro ve sus acciones, el formulario de añadir y, al editar una, su historial.
 	 */
 	public function test_the_school_sees_its_rows_the_form_and_the_history() {

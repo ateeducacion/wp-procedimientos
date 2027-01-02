@@ -41326,7 +41326,9 @@ body.prc-app .prc-btn-borrar {
   .prc-marca { display: none; }
   .prc-marca-app { margin-left: 0; padding-left: 0; border-left: 0; font-size: 16px; }
   .prc-yo-txt { display: none; }
-  .prc-yo-quien { display: block; }
+  /* Un nombre largo sin espacios no puede sacar el menú de la pantalla. */
+  .prc-yo-menu { max-width: calc(100vw - 32px); }
+  .prc-yo-quien { display: block; overflow-wrap: anywhere; }
   .prc-yo > summary { padding: 0; }
   .prc-yo-ava { width: 40px; height: 40px; }
   .prc-logo { width: 78px; height: 45px; }

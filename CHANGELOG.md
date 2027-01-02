@@ -8,6 +8,34 @@ lee de la cabecera superior y la escribe en el `@version` del bundle.
 `make release` crea el tag y la release en GitHub; el despliegue de los snippets
 en el sitio de destino se hace después, con `npm run snippets`.
 
+## [0.1.9] — 2027-01-02
+
+### Añadido
+
+- **Plan de trabajo.** Un procedimiento puede pedir a cada centro un plan con las acciones que hará durante el curso. En el taller, la pestaña «Plan de trabajo» lo activa y elige sus campos (#172)
+- Plan de trabajo: el centro añade, cambia y quita las acciones de una en una desde «Solicitudes de mi centro», y cada acción guarda quién cambió qué y cuándo (#172)
+- Taller del procedimiento: quien revisa puede leer el plan de cada centro desde «Solicitudes», sin cambiarlo (#172)
+- **Las personas de la lista de participantes pueden rellenar el plan.** Cada papel de «Participantes» tiene una casilla para permitirlo. Quien entra con una cuenta que usa el correo de la lista ve «Plan de trabajo» en el menú, y no ve ni la solicitud ni sus documentos (#173)
+
+### Cambiado
+
+- SweetAlert2 pasa a la 11.26.33 (#171)
+
+### Corregido
+
+- La cabecera dice «Docente» y el centro a quien entra con una cuenta docente, en vez de «Equipo directivo · Sin centro asignado» (#175)
+- Quien entra sin perfil del aplicativo ve con qué cuenta está y puede salir (#181)
+
+### Seguridad
+
+- **Una cuenta docente ya no puede presentar, leer ni cambiar la solicitud de su centro.** Antes podía si la cuenta tenía código de centro (#175)
+- Quien no administra cuentas ya no puede cambiar su correo por la REST de WordPress, que no pide confirmarlo. Afecta a todo el sitio; el cambio desde el perfil del escritorio sigue igual (#173)
+
+### Pendiente antes de desplegar
+
+- Antes de dejar que un papel de «Participantes» rellene el plan, comprobar que en el sitio nadie puede elegir el correo de su cuenta sin que alguien lo confirme: ni por el proveedor de identidad ni por otro plugin (ADR-0056)
+- Comprobar que el sitio tiene memoria de PHP de sobra al guardar el bundle en Code Snippets
+
 ## [0.1.8] — 2026-12-24
 
 ### Cambiado

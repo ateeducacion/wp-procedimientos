@@ -280,8 +280,10 @@ contesta dos preguntas: `belongs_to()` dice de qué centro es la persona —solo
 lo usan la cabecera y el diagnóstico de los ajustes, que lo enseñan sin decidir
 nada— y `code_for()` / `codes_for()`, con qué códigos solicita,
 que para una cuenta con `prc_apply_as_teacher` es **ninguno**: solicita a
-título personal y no presenta, lee ni edita la solicitud de su centro
-(ADR-0037, adenda). Una cuenta es docente o dirección, no las dos.
+título personal, y ser de un centro no le deja presentar, leer ni editar la
+solicitud de ese centro (ADR-0037, adenda). Si además revisa, lo que haga
+sobre esa solicitud sale de su permiso de revisión, como con cualquier otra.
+Una cuenta es docente o dirección, no las dos.
 
 | Pieza | Dónde |
 |---|---|

@@ -482,11 +482,13 @@ versionaría y falla con el motivo escrito. Las reglas genéricas están en
   nombre.
 - **Ser de un centro no es solicitar por él** (ADR-0037, adenda): el código
   de centro lo tiene toda cuenta a la que el sitio se lo escriba, docentes
-  incluidos. Lo que una cuenta puede hacer por un centro se pregunta siempre
-  con `CentreScope::code_for()` o `codes_for()`, que a una cuenta con
-  `prc_apply_as_teacher` no le dan ninguno; `CentreScope::belongs_to()` solo
-  dice de qué centro es, para la cabecera y el diagnóstico de los ajustes, y
-  **no decide ningún permiso**.
+  incluidos. Lo que una cuenta puede hacer como su centro —presentar, leer y
+  editar su solicitud— se pregunta siempre con `CentreScope::code_for()` o
+  `codes_for()`, que a una cuenta con `prc_apply_as_teacher` no le dan
+  ninguno; lo que hace quien revisa, también en nombre de un centro, va por
+  su permiso de revisión. `CentreScope::belongs_to()` solo dice de qué centro
+  es, para la cabecera y el diagnóstico de los ajustes, y **no decide ningún
+  permiso**.
 - **La consulta por zona solo lee** (ADR-0043): `prc_view_applications` da
   `read_post` sobre las solicitudes de los centros de sus zonas en un
   procedimiento publicado con `prc_observable`, y nada más; ni editar, ni

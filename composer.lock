@@ -57,16 +57,16 @@
         },
         {
             "name": "ateeducacion/wp-snippet-app-kit",
-            "version": "v1.1.1",
+            "version": "v1.1.2",
             "source": {
                 "type": "git",
                 "url": "https://github.com/ateeducacion/wp-snippet-app-kit.git",
-                "reference": "4668c123d7441d9913ffdfa96b69cbf30ad290bd33eb05bcc0634c189f907a7b"
+                "reference": "9bd1ee57a77f5cc45058d245c292c3fbf345cf61688ac32b5caa1e1fec36d848"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ateeducacion/wp-snippet-app-kit/zipball/4668c123d7441d9913ffdfa96b69cbf30ad290bd33eb05bcc0634c189f907a7b",
-                "reference": "4668c123d7441d9913ffdfa96b69cbf30ad290bd33eb05bcc0634c189f907a7b",
+                "url": "https://api.github.com/repos/ateeducacion/wp-snippet-app-kit/zipball/9bd1ee57a77f5cc45058d245c292c3fbf345cf61688ac32b5caa1e1fec36d848",
+                "reference": "9bd1ee57a77f5cc45058d245c292c3fbf345cf61688ac32b5caa1e1fec36d848",
                 "shasum": ""
             },
             "require": {
@@ -127,10 +127,10 @@
             ],
             "description": "Shared development base for WordPress apps deployed only through Code Snippets: packer, snippet sync, CLI and quality presets.",
             "support": {
-                "source": "https://github.com/ateeducacion/wp-snippet-app-kit/tree/v1.1.1",
+                "source": "https://github.com/ateeducacion/wp-snippet-app-kit/tree/v1.1.2",
                 "issues": "https://github.com/ateeducacion/wp-snippet-app-kit/issues"
             },
-            "time": "2026-12-25T22:05:52+00:00"
+            "time": "2027-01-02T15:19:20+00:00"
         },
         {
             "name": "brain/monkey",

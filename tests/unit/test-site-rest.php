@@ -205,6 +205,35 @@ class Test_Site_Rest extends WP_UnitTestCase {
 		$this->assertSame( 'nueva@example.org', get_userdata( $cuenta )->user_email );
 	}
 
+	/**
+	 * El cierre del correo no dice de quién es una dirección: acertar o fallar
+	 * la de otra cuenta recibe el mismo rechazo, el del núcleo.
+	 */
+	public function test_the_email_guard_does_not_tell_whose_an_address_is() {
+		$ajena = (int) self::factory()->user->create(
+			array(
+				'role'       => 'author',
+				'user_email' => 'ajena@example.org',
+			)
+		);
+		// Con algo publicado, la cuenta es de las que la REST sí enseña.
+		self::factory()->post->create( array( 'post_author' => $ajena ) );
+		$curiosa = (int) self::factory()->user->create( array( 'role' => 'subscriber' ) );
+		$prueba  = static function ( int $quien, string $correo ) use ( $ajena ): string {
+			wp_set_current_user( $quien );
+			$request = new WP_REST_Request( 'PUT', '/wp/v2/users/' . $ajena );
+			$request->set_body_params( array( 'email' => $correo ) );
+			return (string) rest_do_request( $request )->get_data()['code'];
+		};
+
+		foreach ( array( $curiosa, 0 ) as $quien ) {
+			$acierta = $prueba( $quien, 'ajena@example.org' );
+			$this->assertNotSame( 'prc_rest_email_forbidden', $acierta );
+			$this->assertSame( $acierta, $prueba( $quien, 'no-es-esa@example.org' ), 'Con sesión o sin ella, la respuesta no distingue.' );
+		}
+		$this->assertSame( 'ajena@example.org', get_userdata( $ajena )->user_email );
+	}
+
 	/** Lo que lo quita todo es el enganche de `register()`. */
 	public function test_registering_is_what_hides_them() {
 		remove_filter( 'rest_user_query', array( SiteRest::class, 'users' ) );

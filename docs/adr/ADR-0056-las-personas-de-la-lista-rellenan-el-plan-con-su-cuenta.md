@@ -231,3 +231,34 @@ en cada instalación **antes de marcar un papel**:
 - No se avisa por correo a la persona cuando el centro la da de alta. El aviso
   de cambios en la lista sigue yendo a los contactos del procedimiento
   (ADR-0041).
+
+## Adenda — 2027-01-02 (#173)
+
+Tres cosas que la revisión del PR encontró y que cambian lo dicho arriba.
+
+**La casilla ya no viaja como «| plan» en el texto del papel.** Arriba se dice
+que del panel al dominio va una marca «| plan» detrás del rótulo, como la de
+«| grupo». Daba un permiso por una coincidencia de texto: un papel que alguien
+hubiese llamado «Coordinación | plan» se pintaba con la casilla marcada y, al
+guardar el panel sin tocar nada, sus personas pasaban a rellenar el plan. La
+casilla va ahora aparte, por el número de la línea del papel
+(`PeopleSpec::from_input()`, clave `plan`), y un rótulo es solo un rótulo. «|
+grupo» sigue siendo una marca de texto: no da ningún permiso, y así estaba
+antes de este PR.
+
+**El cierre del correo en la REST solo mira la cuenta propia.** Comparaba el
+correo enviado con el de la cuenta de la ruta, fuese de quien fuese. Con la
+cuenta de otra persona, acertar su correo devolvía el rechazo del núcleo y
+fallarlo devolvía el del aplicativo: la diferencia decía de quién es una
+dirección. El correo de otra cuenta solo lo cambia quien tiene `edit_users`,
+y eso ya lo decide el núcleo; `SiteRest::email()` no pregunta por ella.
+
+**Buscar los planes de una cuenta ya no tiene tope.** Se miraban las cien
+solicitudes más recientes que nombran el correo y después se comprobaba cuáles
+cuentan. Cien listas en las que la persona está con un papel que no rellena el
+plan habrían escondido del menú un plan más antiguo que sí rellena. Ahora se
+comprueban todas. El contra es el que ya estaba escrito, un poco peor: el
+trabajo por página crece con el número de listas en que aparece un correo, y
+sigue sin medir.
+
+Asistencia de IA: Claude Code, claude-fable-5-2.

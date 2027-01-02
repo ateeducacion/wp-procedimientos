@@ -322,6 +322,38 @@ class Test_Plan_By_List extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Estar en muchas listas con un papel que no rellena el plan no tapa el
+	 * plan que sí se rellena, por antiguo que sea.
+	 */
+	public function test_many_lists_that_do_not_count_never_hide_the_plan_that_does() {
+		$procedimiento = $this->procedimiento();
+		$direccion     = $this->school_head( 'C0001' );
+		$solicitud     = $this->application( $procedimiento, $direccion );
+		$this->alta( $solicitud, $direccion, $this->persona( 'ana@example.org' ) );
+		wp_update_post(
+			array(
+				'ID'            => $solicitud,
+				'post_date'     => '2020-01-01 10:00:00',
+				'post_date_gmt' => '2020-01-01 10:00:00',
+			)
+		);
+		// Más recientes, y en todas está con un papel que no rellena el plan.
+		$fila = array( 'id' => 'fila00000001' ) + $this->persona( 'ana@example.org', 'r2' );
+		foreach ( self::factory()->post->create_many(
+			101,
+			array(
+				'post_type'   => 'prc_application',
+				'post_status' => 'publish',
+				'post_parent' => $procedimiento,
+			)
+		) as $otra ) {
+			update_post_meta( $otra, ApplicationMetaKeys::PEOPLE, array( $fila ) );
+		}
+
+		$this->assertSame( array( $solicitud ), Plan::by_list( $this->cuenta( 'ana@example.org' ) ) );
+	}
+
+	/**
 	 * La pantalla del plan, para quien entra por la lista: el formulario, la
 	 * vuelta a sus planes y, con el plan cerrado, por qué.
 	 */

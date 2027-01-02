@@ -100,14 +100,15 @@ final class PeopleSpecPanel {
 	/**
 	 * What the panel sent, in the shape PeopleSpec::from_input() wants.
 	 *
-	 * Los papeles llegan en filas, cada uno con sus casillas «Exige indicar el
-	 * grupo» y «Rellena el plan de trabajo», y se vuelven el texto de siempre:
-	 * uno por línea, con «| grupo» y «| plan» detrás del que las lleva.
+	 * Los papeles llegan en filas, cada uno con sus casillas. «Exige indicar
+	 * el grupo» se vuelve el texto de siempre —uno por línea, con «| grupo»
+	 * detrás del que lo lleva—; «Rellena el plan de trabajo» va aparte, en
+	 * `plan`, por el número de la línea (ADR-0056).
 	 *
-	 * @return array<string, string>
+	 * @return array<string, mixed>
 	 */
 	private static function typed(): array {
-		$out = array();
+		$out = array( 'plan' => array() );
 		foreach ( self::FIELDS as $clave => $campo ) {
 			// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- el nonce lo comprobó ProcedureEditor::handle() antes de llamar aquí; se sanea justo debajo.
 			$valor         = isset( $_POST[ $campo ] ) && is_string( $_POST[ $campo ] ) ? wp_unslash( $_POST[ $campo ] ) : '';
@@ -120,10 +121,9 @@ final class PeopleSpecPanel {
 			$planes = (array) wp_unslash( $_POST[ self::FIELD_ROLE_PLAN ] ?? array() );
 			$lineas = array();
 			foreach ( $filas as $i => $rotulo ) {
-				$rotulo   = is_string( $rotulo ) ? sanitize_text_field( $rotulo ) : '';
-				$lineas[] = '' === $rotulo ? '' : $rotulo
-					. ( ! empty( $grupos[ $i ] ) ? ' | ' . PeopleSpec::GROUP_MARK : '' )
-					. ( ! empty( $planes[ $i ] ) ? ' | ' . PeopleSpec::PLAN_MARK : '' );
+				$rotulo        = is_string( $rotulo ) ? sanitize_text_field( $rotulo ) : '';
+				$lineas[]      = '' === $rotulo ? '' : $rotulo . ( ! empty( $grupos[ $i ] ) ? ' | ' . PeopleSpec::GROUP_MARK : '' );
+				$out['plan'][] = ! empty( $planes[ $i ] );
 			}
 			$out['roles'] = implode( "\n", $lineas );
 		}
@@ -154,15 +154,21 @@ final class PeopleSpecPanel {
 			'opens_at'         => (string) $spec['opens_at'],
 			'closes_at'        => (string) $spec['closes_at'],
 			'admitted_only'    => $spec['admitted_only'] ? '1' : '',
+			// Una línea por papel y en su orden: la posición es la misma.
+			'plan'             => array_column( $spec['roles'], 'fills_plan' ),
 		);
 		// Un envío rechazado repinta lo tecleado, solo si era de este panel.
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- solo se mira si el envío era de este panel; no se guarda nada.
 		$de_aqui = $rejected && isset( $_POST[ self::FIELD_ROLES ] );
 		$valores = $de_aqui ? self::typed() : $valores;
+		$filas   = PeopleSpec::role_lines( (string) $valores['roles'] );
+		foreach ( $filas as $i => $fila ) {
+			$filas[ $i ]['fills_plan'] = ! empty( $valores['plan'][ $i ] );
+		}
 		return array(
 			'teachers'   => ProcedureMetaKeys::AUDIENCE_TEACHERS === get_post_meta( $procedure_id, ProcedureMetaKeys::AUDIENCE, true ),
 			'values'     => $valores,
-			'role_rows'  => PeopleSpec::role_lines( (string) $valores['roles'] ),
+			'role_rows'  => $filas,
 			'max_people' => PeopleSpec::MAX_PEOPLE,
 			'max_roles'  => PeopleSpec::MAX_ROLES,
 			'max_groups' => PeopleSpec::MAX_GROUPS,

@@ -203,15 +203,21 @@ class Test_Application_People extends WP_UnitTestCase {
 	}
 
 	/**
-	 * «| plan» detrás de un papel dice que sus personas rellenan el plan de
-	 * trabajo; va con «| grupo» en cualquier orden, y se vuelve a escribir igual.
+	 * Qué papeles rellenan el plan de trabajo llega aparte del texto, por la
+	 * posición de su línea: en el rótulo no hay ninguna marca que lo diga.
 	 */
 	public function test_the_plan_mark_says_which_roles_fill_the_plan() {
 		$res = PeopleSpec::from_input(
 			array(
 				'enabled' => true,
-				'roles'   => "Coordinación general | plan\nCoordinación de eje | plan | grupo\nParticipante | grupo",
+				'roles'   => "Coordinación general\n\nCoordinación de eje | grupo\nParticipante | grupo",
 				'groups'  => 'Eje 1',
+				// La segunda línea está en blanco: no es un papel, y no descoloca a las demás.
+				'plan'    => array(
+					0 => '1',
+					1 => '1',
+					2 => '1',
+				),
 			),
 			PeopleSpec::sanitize( array() )
 		);
@@ -220,13 +226,22 @@ class Test_Application_People extends WP_UnitTestCase {
 		$this->assertSame( array( true, true, false ), array_column( $spec['roles'], 'fills_plan' ) );
 		$this->assertSame( array( false, true, true ), array_column( $spec['roles'], 'needs_group' ) );
 		$this->assertSame( array( 'r1', 'r2' ), PeopleSpec::plan_roles( $spec ) );
-		$this->assertSame( "Coordinación general | plan\nCoordinación de eje | grupo | plan\nParticipante | grupo", PeopleSpec::roles_text( $spec ) );
-		$this->assertSame( array( true, true, false ), array_column( PeopleSpec::role_lines( PeopleSpec::roles_text( $spec ) ), 'fills_plan' ) );
+		$this->assertSame( "Coordinación general\nCoordinación de eje | grupo\nParticipante | grupo", PeopleSpec::roles_text( $spec ) );
 
 		// Con la lista apagada nadie rellena el plan por ella.
 		$this->assertSame( array(), PeopleSpec::plan_roles( array( 'enabled' => false ) + $spec ) );
-		// Un papel que se llama «plan» no es una marca.
-		$this->assertSame( array( 'plan' ), array_column( PeopleSpec::role_lines( 'plan | grupo' ), 'label' ) );
+
+		// Un rótulo que acaba en «| plan» es un rótulo: sin la casilla, no rellena nada.
+		$literal = PeopleSpec::from_input(
+			array(
+				'enabled' => true,
+				'roles'   => 'Coordinación | plan',
+			),
+			PeopleSpec::sanitize( array() )
+		)['spec'];
+		$this->assertSame( 'Coordinación | plan', $literal['roles'][0]['label'] );
+		$this->assertSame( array(), PeopleSpec::plan_roles( $literal ) );
+		$this->assertSame( 'Coordinación | plan', PeopleSpec::roles_text( $literal ) );
 	}
 
 	/**

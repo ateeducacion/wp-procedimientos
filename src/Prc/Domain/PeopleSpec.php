@@ -51,11 +51,6 @@ final class PeopleSpec {
 	public const GROUP_MARK = 'grupo';
 
 	/**
-	 * The marker that says, in the workshop text, that a role fills the work plan.
-	 */
-	public const PLAN_MARK = 'plan';
-
-	/**
 	 * A stored or typed specification, normalised.
 	 *
 	 * @param mixed $raw Stored value.
@@ -148,19 +143,22 @@ final class PeopleSpec {
 	 * What the «Personas» panel of the workshop sent, as a specification.
 	 *
 	 * Los papeles y los grupos llegan como texto, uno por línea; un papel que
-	 * termina en «| grupo» exige grupo, y uno que termina en «| plan» rellena
-	 * el plan de trabajo. La clave de cada línea se deduce de lo
+	 * termina en «| grupo» exige grupo. La clave de cada línea se deduce de lo
 	 * que había, como las filas de una rejilla
 	 * ({@see QuestionGrid::match_rows()}): una línea igual es esa; una
 	 * cambiada en su mismo sitio es la misma renombrada.
 	 *
-	 * @param array<string, mixed> $raw      `enabled`, `roles`, `groups`, `min`, `max`, `unique_per_group`, `multi_role`, `opens_at`, `closes_at`, `admitted_only`.
+	 * Qué papeles rellenan el plan de trabajo llega aparte, en `plan`, por el
+	 * número de su línea. No es una marca del texto a propósito: da un permiso,
+	 * y un rótulo que acabase en «| plan» lo daría sin que nadie lo marcase.
+	 *
+	 * @param array<string, mixed> $raw      `enabled`, `roles`, `groups`, `plan`, `min`, `max`, `unique_per_group`, `multi_role`, `opens_at`, `closes_at`, `admitted_only`.
 	 * @param array<string, mixed> $previous The stored specification.
 	 * @return array{spec:array<string, mixed>, error:string} Error empty when it can be stored.
 	 */
 	public static function from_input( array $raw, array $previous ): array {
 		$previous = self::sanitize( $previous );
-		$roles    = self::typed_roles( self::text( $raw, 'roles' ), $previous['roles'] );
+		$roles    = self::typed_roles( self::text( $raw, 'roles' ), $previous['roles'], (array) ( $raw['plan'] ?? array() ) );
 		$groups   = QuestionGrid::match_rows( self::text( $raw, 'groups' ), $previous['groups'] );
 		$min      = self::text( $raw, 'min' );
 		$max      = self::text( $raw, 'max' );
@@ -194,21 +192,25 @@ final class PeopleSpec {
 	 *
 	 * @param string                           $text     One role per line.
 	 * @param array<int, array<string, mixed>> $previous Stored roles.
+	 * @param array<int, mixed>                $plan     Line number => whether that role fills the work plan.
 	 * @return array<int, array{key:string, label:string, needs_group:bool, fills_plan:bool}>
 	 */
-	private static function typed_roles( string $text, array $previous ): array {
+	private static function typed_roles( string $text, array $previous, array $plan ): array {
 		$marcas = array();
 		$lineas = array();
-		foreach ( (array) preg_split( '/\r\n|\r|\n/', $text ) as $linea ) {
-			$papel    = self::split_role( (string) $linea );
-			$lineas[] = $papel['label'];
-			if ( '' !== $papel['label'] ) {
-				$marcas[] = $papel;
-			}
+		foreach ( (array) preg_split( '/\r\n|\r|\n/', $text ) as $n => $linea ) {
+			list( $rotulo, $grupo ) = self::split_role( (string) $linea );
+			$lineas[]               = $rotulo;
+			$marcas[]               = array(
+				'needs_group' => $grupo,
+				'fills_plan'  => ! empty( $plan[ $n ] ),
+			);
 		}
 		$out = array();
 		// match_rows() devuelve una fila por línea no vacía y en su orden:
-		// las marcas se emparejan por posición, no buscando el rótulo.
+		// las marcas, sin las de las líneas en blanco, se emparejan por
+		// posición, no buscando el rótulo.
+		$marcas = array_values( array_intersect_key( $marcas, array_filter( $lineas, 'strlen' ) ) );
 		foreach ( QuestionGrid::match_rows( implode( "\n", $lineas ), $previous ) as $i => $role ) {
 			$out[] = $role + $marcas[ $i ];
 		}
@@ -216,42 +218,40 @@ final class PeopleSpec {
 	}
 
 	/**
-	 * One line of the roles text: its label, whether it needs a group and
-	 * whether it fills the work plan.
+	 * One line of the roles text: its label and whether it needs a group.
 	 *
-	 * @param string $linea One line, maybe ending in «| grupo», «| plan» or both, in any order.
-	 * @return array{label:string, needs_group:bool, fills_plan:bool}
+	 * @param string $linea One line, maybe ending in «| grupo».
+	 * @return array{0:string, 1:bool}
 	 */
 	private static function split_role( string $linea ): array {
-		// Las marcas son los últimos trozos, cada una tras su barra; lo de
-		// delante es el rótulo, así que un papel que se llame «plan» no se
-		// queda sin nombre.
-		preg_match( '/^(.*?)((?:\|\s*(?:' . self::GROUP_MARK . '|' . self::PLAN_MARK . ')\s*)*)$/is', $linea, $trozos );
-		return array(
-			// Sin trozos vacíos: «Coordinación |» o «A ||» se quedan en su
-			// rótulo, y una línea que solo lleva barras no es un papel.
-			'label'       => trim( implode( ' | ', array_filter( array_map( 'trim', explode( '|', $trozos[1] ) ), 'strlen' ) ) ),
-			'needs_group' => false !== stripos( $trozos[2], self::GROUP_MARK ),
-			'fills_plan'  => false !== stripos( $trozos[2], self::PLAN_MARK ),
-		);
+		// La marca es el último trozo, y solo detrás de una barra: un papel
+		// que se llame «grupo» es un papel.
+		preg_match( '/^(.*?)(\|\s*' . self::GROUP_MARK . '\s*)?$/is', $linea, $m );
+		// Sin trozos vacíos: «Coordinación |» o «A ||» se quedan en su
+		// rótulo, y una línea que solo lleva barras no es un papel.
+		return array( implode( ' | ', array_filter( array_map( 'trim', explode( '|', $m[1] ) ), 'strlen' ) ), isset( $m[2] ) );
 	}
 
 	/**
 	 * The roles text as the workshop paints it: one row per role, with its
-	 * «Exige grupo» and «Rellena el plan» checkboxes.
+	 * «Exige grupo» checkbox.
 	 *
 	 * Las líneas en blanco del medio se quedan como filas vacías: un papel
 	 * quitado en un envío rechazado sigue ocupando su sitio, y lo que se
 	 * reenvía empareja cada papel con su clave por la misma posición
 	 * ({@see QuestionGrid::match_rows()}). Solo sobran las del final.
 	 *
-	 * @param string $text One role per line, with its marks behind.
-	 * @return array<int, array{label:string, needs_group:bool, fills_plan:bool}>
+	 * @param string $text One role per line, «| grupo» behind the ones that need a group.
+	 * @return array<int, array{label:string, needs_group:bool}>
 	 */
 	public static function role_lines( string $text ): array {
 		$out = array();
 		foreach ( (array) preg_split( '/\r\n|\r|\n/', $text ) as $linea ) {
-			$out[] = self::split_role( (string) $linea );
+			list( $rotulo, $marca ) = self::split_role( (string) $linea );
+			$out[]                  = array(
+				'label'       => $rotulo,
+				'needs_group' => '' !== $rotulo && $marca,
+			);
 		}
 		$ultima = end( $out );
 		while ( false !== $ultima && '' === $ultima['label'] ) {
@@ -348,7 +348,7 @@ final class PeopleSpec {
 	}
 
 	/**
-	 * The roles as the workshop writes them: one per line, «| grupo» and «| plan» behind.
+	 * The roles as the workshop writes them: one per line, «| grupo» behind.
 	 *
 	 * @param array<string, mixed> $spec Specification.
 	 * @return string
@@ -356,11 +356,7 @@ final class PeopleSpec {
 	public static function roles_text( array $spec ): string {
 		$lineas = array();
 		foreach ( (array) ( $spec['roles'] ?? array() ) as $role ) {
-			$marcas   = array(
-				self::GROUP_MARK => ! empty( $role['needs_group'] ),
-				self::PLAN_MARK  => ! empty( $role['fills_plan'] ),
-			);
-			$lineas[] = implode( ' | ', array_merge( array( (string) $role['label'] ), array_keys( array_filter( $marcas ) ) ) );
+			$lineas[] = (string) $role['label'] . ( ! empty( $role['needs_group'] ) ? ' | ' . self::GROUP_MARK : '' );
 		}
 		return implode( "\n", $lineas );
 	}

@@ -374,6 +374,69 @@ class Test_People_Panel extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Un papel que ya se llamaba «Coordinación | plan» sigue llamándose así, y
+	 * sus personas no rellenan el plan hasta que alguien marca la casilla.
+	 */
+	public function test_a_label_that_ends_in_plan_is_not_a_mark() {
+		list( , $uid, $procedimiento ) = $this->mio();
+		update_post_meta(
+			$procedimiento,
+			ProcedureMetaKeys::PEOPLE_SPEC,
+			array(
+				'enabled'  => true,
+				'roles'    => array(
+					array(
+						'key'   => 'r1',
+						'label' => 'Coordinación | plan',
+					),
+				),
+				'role_seq' => 1,
+				'max'      => 10,
+			)
+		);
+
+		$html = $this->pestana( $uid, $procedimiento );
+		$this->assertStringContainsString( 'value="Coordinación | plan"', $html );
+		$this->assertDoesNotMatchRegularExpression( '/name="' . PeopleSpecPanel::FIELD_ROLE_PLAN . '\[0\]" value="1" checked/', $html );
+
+		// Guardar el panel tal como se pintó no cambia quién rellena el plan.
+		$this->assertNotNull(
+			$this->guardar(
+				$uid,
+				$procedimiento,
+				$this->campos(
+					array(
+						PeopleSpecPanel::FIELD_ROLES  => array( 'Coordinación | plan' ),
+						PeopleSpecPanel::FIELD_GROUPS => '',
+					)
+				)
+			)
+		);
+		$papel = People::spec( $procedimiento )['roles'][0];
+		$this->assertSame( array( 'r1', 'Coordinación | plan', false ), array( $papel['key'], $papel['label'], $papel['fills_plan'] ) );
+
+		// Un envío rechazado repinta la casilla como se mandó.
+		$this->assertNull(
+			$this->guardar(
+				$uid,
+				$procedimiento,
+				$this->campos(
+					array(
+						PeopleSpecPanel::FIELD_ROLES     => array( 'Coordinación | plan', 'Apoyo' ),
+						PeopleSpecPanel::FIELD_ROLE_PLAN => array( 1 => '1' ),
+						PeopleSpecPanel::FIELD_GROUPS    => '',
+						PeopleSpecPanel::FIELD_MIN       => '20',
+					)
+				)
+			),
+			'Un mínimo mayor que el máximo se rechaza.'
+		);
+		$html = $this->pestana( $uid, $procedimiento );
+		$this->assertDoesNotMatchRegularExpression( '/name="' . PeopleSpecPanel::FIELD_ROLE_PLAN . '\[0\]" value="1" checked/', $html );
+		$this->assertMatchesRegularExpression( '/name="' . PeopleSpecPanel::FIELD_ROLE_PLAN . '\[1\]" value="1" checked/', $html );
+	}
+
+	/**
 	 * Un guardado rechazado repinta los papeles en su mismo índice, con la
 	 * fila en blanco del medio; reenviarlo corregido deja a cada papel con su
 	 * clave: el renombrado conserva la suya y el quitado desaparece.

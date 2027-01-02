@@ -88,6 +88,11 @@ final class SiteRest {
 	 * cambia en el acto, y es la única puerta del núcleo que lo hace. Mandar el
 	 * correo que la cuenta ya tiene no es cambiarlo.
 	 *
+	 * Solo se mira la cuenta propia. El correo de otra lo cambia quien
+	 * administra las cuentas, y eso lo decide el núcleo después; comparar aquí
+	 * con el de una cuenta ajena diría, por el rechazo, de quién es una
+	 * dirección.
+	 *
 	 * @param mixed                $response Response so far, or a prior error.
 	 * @param array<string, mixed> $handler  Route handler.
 	 * @param \WP_REST_Request     $request  REST request.
@@ -98,9 +103,12 @@ final class SiteRest {
 		if ( is_wp_error( $response ) || 'GET' === $request->get_method() || ! preg_match( '#^/wp/v2/users/(me|\d+)$#i', $request->get_route(), $ruta ) ) {
 			return $response;
 		}
-		$nuevo  = $request['email'];
-		$cuenta = get_userdata( ctype_digit( $ruta[1] ) ? (int) $ruta[1] : get_current_user_id() );
-		if ( ! is_string( $nuevo ) || current_user_can( 'edit_users' ) || ( false !== $cuenta && 0 === strcasecmp( $nuevo, (string) $cuenta->user_email ) ) ) {
+		$yo = get_current_user_id();
+		if ( 0 === $yo || ( ctype_digit( $ruta[1] ) && $yo !== (int) $ruta[1] ) ) {
+			return $response;
+		}
+		$nuevo = $request['email'];
+		if ( ! is_string( $nuevo ) || current_user_can( 'edit_users' ) || 0 === strcasecmp( $nuevo, (string) wp_get_current_user()->user_email ) ) {
 			return $response;
 		}
 		return new \WP_Error( 'prc_rest_email_forbidden', 'El correo de la cuenta se cambia desde el perfil, que lo confirma con un mensaje a la dirección nueva.', array( 'status' => rest_authorization_required_code() ) );

@@ -348,13 +348,15 @@ final class Plan {
 			return array();
 		}
 		// ponytail: un LIKE sobre la lista serializada recorre las de todas las
-		// solicitudes y mira las 100 más recientes que nombran el correo. Si
-		// pesa, una meta por correo en la solicitud, escrita con la lista.
+		// solicitudes, y cada una que nombra el correo se comprueba después,
+		// sin tope: uno puesto antes de comprobar escondería un plan detrás de
+		// las listas que no cuentan. Si pesa, una meta por correo en la
+		// solicitud, escrita con la lista y solo para los papeles que rellenan.
 		$ids = get_posts(
 			array(
 				'post_type'   => ApplicationPostType::POST_TYPE,
 				'post_status' => 'publish',
-				'numberposts' => 100,
+				'numberposts' => -1,
 				'fields'      => 'ids',
 				'orderby'     => 'date',
 				'order'       => 'DESC',

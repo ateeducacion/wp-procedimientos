@@ -8,6 +8,7 @@
 
 namespace Prc\Access;
 
+use Prc\Domain\ApplicationPeople;
 use Prc\Domain\CentreCatalog;
 use Prc\Domain\CentreEligibility;
 use Prc\Domain\PeopleSpec;
@@ -1341,7 +1342,9 @@ final class ProcedureAccess {
 	/**
 	 * Whether the user may add, change or remove rows of the work plan of this application now.
 	 *
-	 * Quién: el centro de la solicitud —cualquier cuenta con su código—. Quien
+	 * Quién: el centro de la solicitud —cualquier cuenta con su código— y las
+	 * personas de su lista a las que el procedimiento se lo encarga
+	 * ({@see fills_plan()}). Quien
 	 * revisa lo lee y no lo escribe: el plan es del centro. Cuándo: mientras el
 	 * procedimiento esté publicado y no sea histórico, y la solicitud no esté
 	 * excluida ({@see PlanSpec::why_closed()}). Pasa también por
@@ -1363,8 +1366,8 @@ final class ProcedureAccess {
 	 * @return string Empty when they can.
 	 */
 	public static function why_not_plan( int $user_id, int $application_id ): string {
-		if ( ! self::can_view_application( $user_id, $application_id, self::VIEW_OWN ) ) {
-			return 'Solo rellena el plan de trabajo de una solicitud su propio centro.';
+		if ( ! self::can_view_application( $user_id, $application_id, self::VIEW_OWN ) && ! self::fills_plan( $user_id, $application_id ) ) {
+			return 'Solo rellenan el plan de trabajo de una solicitud su centro y las personas de su lista de participantes a las que el procedimiento se lo encarga.';
 		}
 		$procedure_id = (int) wp_get_post_parent_id( $application_id );
 		if ( ProcedurePostType::POST_TYPE !== get_post_type( $procedure_id ) || 'publish' !== get_post_status( $procedure_id ) ) {
@@ -1384,7 +1387,8 @@ final class ProcedureAccess {
 	/**
 	 * Whether the user may read the work plan of this application.
 	 *
-	 * El centro de la solicitud y quien la revisa, si el procedimiento pide
+	 * El centro de la solicitud, quien lo rellena por estar en su lista
+	 * ({@see fills_plan()}) y quien la revisa, si el procedimiento pide
 	 * plan. Un plan cerrado se sigue leyendo, también por quien lo revisaba:
 	 * un histórico ya no se revisa ({@see can_review()}), pero leer no es
 	 * revisar, y su taller sigue enlazando el plan.
@@ -1396,11 +1400,72 @@ final class ProcedureAccess {
 	public static function can_view_plan( int $user_id, int $application_id ): bool {
 		$revisa = $user_id > 0 && 'publish' === get_post_status( $application_id )
 			&& user_can( $user_id, self::CAP_REVIEW ) && self::in_scope( $user_id, $application_id );
-		if ( ! $revisa && ! self::can_view_application( $user_id, $application_id, self::VIEW_OWN ) ) {
+		if ( ! $revisa && ! self::can_view_application( $user_id, $application_id, self::VIEW_OWN ) && ! self::fills_plan( $user_id, $application_id ) ) {
 			return false;
 		}
 		$spec = PlanSpec::sanitize( get_post_meta( (int) wp_get_post_parent_id( $application_id ), ProcedureMetaKeys::PLAN_SPEC, true ) );
 		return $spec['enabled'] && array() !== $spec['fields'];
+	}
+
+	/**
+	 * Whether the account is on the list of people of this application with a
+	 * role that fills the work plan.
+	 *
+	 * Es el único permiso que da la lista (ADR-0056), y solo sobre el plan: ni
+	 * la solicitud, ni sus documentos, ni la propia lista. Vale lo que diga la
+	 * lista **ahora**: al sustituir a la persona, la nueva entra y la anterior
+	 * sale, sin que nadie toque una cuenta. Falla en cerrado: sin papel con la
+	 * marca, con la lista apagada, con la solicitud retirada o sin un correo
+	 * con forma de correo, nadie.
+	 *
+	 * @param int $user_id        User ID.
+	 * @param int $application_id Application ID.
+	 * @return bool
+	 */
+	public static function fills_plan( int $user_id, int $application_id ): bool {
+		if ( ApplicationPostType::POST_TYPE !== get_post_type( $application_id ) || 'publish' !== get_post_status( $application_id ) ) {
+			return false;
+		}
+		$roles   = PeopleSpec::plan_roles( get_post_meta( (int) wp_get_post_parent_id( $application_id ), ProcedureMetaKeys::PEOPLE_SPEC, true ) );
+		$correos = array() === $roles ? array() : self::account_emails( $user_id );
+		foreach ( array() === $correos ? array() : ApplicationPeople::rows( get_post_meta( $application_id, ApplicationMetaKeys::PEOPLE, true ) ) as $fila ) {
+			if ( in_array( $fila['role'], $roles, true ) && in_array( $fila['email'], $correos, true ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * The emails an account answers to, as the list of people stores them: in lower case.
+	 *
+	 * El de la cuenta. Una instalación donde la misma persona tiene más de
+	 * una dirección —la de la cuenta no es la que el centro teclea— las añade
+	 * con el filtro; lo que no tiene forma de correo se cae.
+	 *
+	 * @param int $user_id User ID.
+	 * @return string[]
+	 */
+	public static function account_emails( int $user_id ): array {
+		$cuenta = $user_id > 0 ? get_userdata( $user_id ) : false;
+		if ( false === $cuenta ) {
+			return array();
+		}
+		/**
+		 * Filter the emails an account answers to when the list of people of an application is searched for it.
+		 *
+		 * @param string[] $emails  The email of the account.
+		 * @param int      $user_id User ID.
+		 */
+		$correos = apply_filters( 'prc_account_emails', array( (string) $cuenta->user_email ), $user_id );
+		$out     = array();
+		foreach ( is_array( $correos ) ? $correos : array() as $correo ) {
+			$correo = is_string( $correo ) ? strtolower( trim( $correo ) ) : '';
+			if ( ProcedureInput::is_email( $correo ) ) {
+				$out[] = $correo;
+			}
+		}
+		return array_values( array_unique( $out ) );
 	}
 
 	/**

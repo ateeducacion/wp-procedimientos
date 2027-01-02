@@ -43,6 +43,9 @@ final class PeopleSpecPanel {
 	/** «Exige indicar el grupo», one checkbox per role row. */
 	public const FIELD_ROLE_GROUP = 'prc_people_role_group';
 
+	/** «Rellena el plan de trabajo», one checkbox per role row (ADR-0056). */
+	public const FIELD_ROLE_PLAN = 'prc_people_role_plan';
+
 	/**
 	 * Query arg of the «Solicitudes» panel: the application whose history is open.
 	 */
@@ -97,9 +100,9 @@ final class PeopleSpecPanel {
 	/**
 	 * What the panel sent, in the shape PeopleSpec::from_input() wants.
 	 *
-	 * Los papeles llegan en filas, cada uno con su casilla «Exige indicar el
-	 * grupo», y se vuelven el texto de siempre: uno por línea, «| grupo»
-	 * detrás del que lo exige.
+	 * Los papeles llegan en filas, cada uno con sus casillas «Exige indicar el
+	 * grupo» y «Rellena el plan de trabajo», y se vuelven el texto de siempre:
+	 * uno por línea, con «| grupo» y «| plan» detrás del que las lleva.
 	 *
 	 * @return array<string, string>
 	 */
@@ -114,10 +117,13 @@ final class PeopleSpecPanel {
 		if ( isset( $_POST[ self::FIELD_ROLES ] ) && is_array( $_POST[ self::FIELD_ROLES ] ) ) {
 			$filas  = wp_unslash( $_POST[ self::FIELD_ROLES ] );
 			$grupos = (array) wp_unslash( $_POST[ self::FIELD_ROLE_GROUP ] ?? array() );
+			$planes = (array) wp_unslash( $_POST[ self::FIELD_ROLE_PLAN ] ?? array() );
 			$lineas = array();
 			foreach ( $filas as $i => $rotulo ) {
 				$rotulo   = is_string( $rotulo ) ? sanitize_text_field( $rotulo ) : '';
-				$lineas[] = '' !== $rotulo && ! empty( $grupos[ $i ] ) ? $rotulo . ' | ' . PeopleSpec::GROUP_MARK : $rotulo;
+				$lineas[] = '' === $rotulo ? '' : $rotulo
+					. ( ! empty( $grupos[ $i ] ) ? ' | ' . PeopleSpec::GROUP_MARK : '' )
+					. ( ! empty( $planes[ $i ] ) ? ' | ' . PeopleSpec::PLAN_MARK : '' );
 			}
 			$out['roles'] = implode( "\n", $lineas );
 		}

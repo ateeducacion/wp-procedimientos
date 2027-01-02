@@ -300,6 +300,23 @@ if ( ! function_exists( 'prc_demo_procedures' ) ) {
 							'closes_at' => prc_demo_day( 30 ),
 						),
 					),
+					// La coordinación del plan entra con su cuenta: la de
+					// `profesor`, que el centro tiene en su lista (ADR-0056).
+					'prc_people_spec'          => array(
+						'enabled' => true,
+						'roles'   => array(
+							array(
+								'key'        => 'r1',
+								'label'      => 'Coordinación del plan',
+								'fills_plan' => true,
+							),
+							array(
+								'key'   => 'r2',
+								'label' => 'Profesorado participante',
+							),
+						),
+						'max'     => 20,
+					),
 					// Pide plan de trabajo: el centro lo rellena desde
 					// «Solicitudes de mi centro» (ADR-0055).
 					'prc_plan_spec'            => array(
@@ -328,7 +345,21 @@ if ( ! function_exists( 'prc_demo_procedures' ) ) {
 					),
 				),
 				'applications' => array(
-					'direccion' => array( 'state' => 'admitted' ),
+					'direccion' => array(
+						'state'  => 'admitted',
+						'people' => array(
+							array(
+								'id'      => 'demo00000001',
+								'name'    => 'Docente',
+								'surname' => 'de Ejemplo',
+								'dni'     => '12345678Z',
+								'email'   => 'profesor@example.org',
+								'phone'   => '',
+								'role'    => 'r1',
+								'group'   => '',
+							),
+						),
+					),
 				),
 			),
 			array(
@@ -721,6 +752,11 @@ if ( ! function_exists( 'prc_seed_application' ) ) {
 		);
 		foreach ( $meta as $clave => $valor ) {
 			update_post_meta( $id, $clave, $valor );
+		}
+		// La lista de participantes solo se siembra una vez: reponerla se
+		// llevaría a quien se haya dado de alta probando.
+		if ( isset( $application['people'] ) && ! metadata_exists( 'post', $id, 'prc_people' ) ) {
+			update_post_meta( $id, 'prc_people', $application['people'] );
 		}
 
 		return $nuevo;

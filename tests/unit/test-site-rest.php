@@ -158,6 +158,53 @@ class Test_Site_Rest extends WP_UnitTestCase {
 		$this->assertNotContains( get_author_posts_url( $this->firma ), $mapa );
 	}
 
+	/**
+	 * El correo de una cuenta dice quién rellena el plan de trabajo de un
+	 * centro (ADR-0056), y la REST lo cambiaría sin confirmar que el buzón es
+	 * de quien lo pide: solo lo cambia por ella quien administra las cuentas.
+	 */
+	public function test_nobody_gives_themselves_another_email_through_the_rest() {
+		$cuenta = (int) self::factory()->user->create(
+			array(
+				'role'       => 'subscriber',
+				'user_email' => 'propia@example.org',
+			)
+		);
+		$cambia = static function ( int $quien, string $ruta, array $datos ): WP_REST_Response {
+			wp_set_current_user( $quien );
+			$request = new WP_REST_Request( 'PUT', $ruta );
+			$request->set_body_params( $datos );
+			return rest_do_request( $request );
+		};
+
+		foreach ( array( '/wp/v2/users/me', '/wp/v2/users/' . $cuenta ) as $ruta ) {
+			$respuesta = $cambia( $cuenta, $ruta, array( 'email' => 'coordinacion@example.org' ) );
+			$this->assertSame( 403, $respuesta->get_status(), $ruta );
+			$this->assertSame( 'prc_rest_email_forbidden', $respuesta->get_data()['code'], $ruta );
+		}
+		$this->assertSame( 'propia@example.org', get_userdata( $cuenta )->user_email );
+
+		// Lo demás de su ficha lo sigue cambiando, también si manda el correo que ya tiene.
+		$respuesta = $cambia(
+			$cuenta,
+			'/wp/v2/users/me',
+			array(
+				'email'       => 'Propia@Example.org',
+				'description' => 'Doy clase de música.',
+			)
+		);
+		$this->assertSame( 200, $respuesta->get_status() );
+		$this->assertSame( 'Doy clase de música.', get_userdata( $cuenta )->description );
+
+		// Y quien administra las cuentas, que ya puede ponerle cualquiera desde el escritorio.
+		$admin = $this->administrator();
+		if ( is_multisite() ) {
+			grant_super_admin( $admin );
+		}
+		$this->assertSame( 200, $cambia( $admin, '/wp/v2/users/' . $cuenta, array( 'email' => 'nueva@example.org' ) )->get_status() );
+		$this->assertSame( 'nueva@example.org', get_userdata( $cuenta )->user_email );
+	}
+
 	/** Lo que lo quita todo es el enganche de `register()`. */
 	public function test_registering_is_what_hides_them() {
 		remove_filter( 'rest_user_query', array( SiteRest::class, 'users' ) );

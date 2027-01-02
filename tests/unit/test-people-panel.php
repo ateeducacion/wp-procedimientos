@@ -342,6 +342,38 @@ class Test_People_Panel extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Cada papel lleva también «Rellena el plan de trabajo»: marcada, sus
+	 * personas entran al plan con su cuenta; se guarda y vuelve a salir marcada.
+	 */
+	public function test_role_rows_are_saved_with_their_plan_mark() {
+		list( , $uid, $procedimiento ) = $this->mio();
+		$url                           = $this->guardar(
+			$uid,
+			$procedimiento,
+			$this->campos(
+				array(
+					PeopleSpecPanel::FIELD_ROLES      => array( 'Coordinación general', 'Coordinación de eje', 'Participante' ),
+					PeopleSpecPanel::FIELD_ROLE_GROUP => array( 1 => '1' ),
+					PeopleSpecPanel::FIELD_ROLE_PLAN  => array(
+						0 => '1',
+						1 => '1',
+					),
+				)
+			)
+		);
+		$this->assertNotNull( $url );
+		$spec = People::spec( $procedimiento );
+		$this->assertSame( array( true, true, false ), array_column( $spec['roles'], 'fills_plan' ) );
+		$this->assertSame( array( false, true, false ), array_column( $spec['roles'], 'needs_group' ) );
+
+		$html = $this->pestana( $uid, $procedimiento );
+		$this->assertMatchesRegularExpression( '/name="' . PeopleSpecPanel::FIELD_ROLE_PLAN . '\[0\]" value="1" checked/', $html );
+		$this->assertMatchesRegularExpression( '/name="' . PeopleSpecPanel::FIELD_ROLE_PLAN . '\[1\]" value="1" checked/', $html );
+		$this->assertDoesNotMatchRegularExpression( '/name="' . PeopleSpecPanel::FIELD_ROLE_PLAN . '\[2\]" value="1" checked/', $html );
+		$this->assertStringContainsString( '<label for="prc-people-role-0-plan"><span class="screen-reader-text">Papel 1: </span>Rellena el plan de trabajo</label>', $html, 'cada casilla dice de qué papel es' );
+	}
+
+	/**
 	 * Un guardado rechazado repinta los papeles en su mismo índice, con la
 	 * fila en blanco del medio; reenviarlo corregido deja a cada papel con su
 	 * clave: el renombrado conserva la suya y el quitado desaparece.

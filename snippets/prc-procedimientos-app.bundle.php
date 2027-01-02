@@ -3099,6 +3099,10 @@ use Prc\Meta\ProcedureMetaKeys;
 
 
 
+
+
+
+
 if ( ! class_exists( 'Prc\Domain\PeopleSpec', false ) ) {
 final class PeopleSpec {
 
@@ -3115,6 +3119,11 @@ final class PeopleSpec {
 
 
 	public const GROUP_MARK = 'grupo';
+
+
+
+
+	public const PLAN_MARK = 'plan';
 
 
 
@@ -3136,6 +3145,7 @@ final class PeopleSpec {
 						'key'         => $role['key'],
 						'label'       => $role['label'],
 						'needs_group' => ! empty( $role['needs_group'] ),
+						'fills_plan'  => ! empty( $role['fills_plan'] ),
 					);
 				},
 				$roles['items']
@@ -3189,6 +3199,7 @@ final class PeopleSpec {
 				'key'         => $key,
 				'label'       => $label,
 				'needs_group' => ! empty( $item['needs_group'] ),
+				'fills_plan'  => ! empty( $item['fills_plan'] ),
 			);
 		}
 		foreach ( $items as $i => $item ) {
@@ -3202,6 +3213,7 @@ final class PeopleSpec {
 			'seq'   => $mayor,
 		);
 	}
+
 
 
 
@@ -3258,17 +3270,17 @@ final class PeopleSpec {
 		$marcas = array();
 		$lineas = array();
 		foreach ( (array) preg_split( '/\r\n|\r|\n/', $text ) as $linea ) {
-			list( $rotulo, $marca ) = self::split_role( (string) $linea );
-			$lineas[]               = $rotulo;
-			if ( '' !== $rotulo ) {
-				$marcas[] = $marca;
+			$papel    = self::split_role( (string) $linea );
+			$lineas[] = $papel['label'];
+			if ( '' !== $papel['label'] ) {
+				$marcas[] = $papel;
 			}
 		}
 		$out = array();
 
 
 		foreach ( QuestionGrid::match_rows( implode( "\n", $lineas ), $previous ) as $i => $role ) {
-			$out[] = $role + array( 'needs_group' => ! empty( $marcas[ $i ] ) );
+			$out[] = $role + $marcas[ $i ];
 		}
 		return $out;
 	}
@@ -3279,15 +3291,19 @@ final class PeopleSpec {
 
 
 
+
 	private static function split_role( string $linea ): array {
-		$partes = array_map( 'trim', explode( '|', $linea ) );
-		$marca  = count( $partes ) > 1 && self::GROUP_MARK === strtolower( (string) end( $partes ) );
-		if ( $marca ) {
-			array_pop( $partes );
-		}
 
 
-		return array( trim( implode( ' | ', array_filter( $partes, 'strlen' ) ) ), $marca );
+
+		preg_match( '/^(.*?)((?:\|\s*(?:' . self::GROUP_MARK . '|' . self::PLAN_MARK . ')\s*)*)$/is', $linea, $trozos );
+		return array(
+
+
+			'label'       => trim( implode( ' | ', array_filter( array_map( 'trim', explode( '|', $trozos[1] ) ), 'strlen' ) ) ),
+			'needs_group' => false !== stripos( $trozos[2], self::GROUP_MARK ),
+			'fills_plan'  => false !== stripos( $trozos[2], self::PLAN_MARK ),
+		);
 	}
 
 
@@ -3305,11 +3321,7 @@ final class PeopleSpec {
 	public static function role_lines( string $text ): array {
 		$out = array();
 		foreach ( (array) preg_split( '/\r\n|\r|\n/', $text ) as $linea ) {
-			list( $rotulo, $marca ) = self::split_role( (string) $linea );
-			$out[]                  = array(
-				'label'       => $rotulo,
-				'needs_group' => '' !== $rotulo && $marca,
-			);
+			$out[] = self::split_role( (string) $linea );
 		}
 		$ultima = end( $out );
 		while ( false !== $ultima && '' === $ultima['label'] ) {
@@ -3414,9 +3426,27 @@ final class PeopleSpec {
 	public static function roles_text( array $spec ): string {
 		$lineas = array();
 		foreach ( (array) ( $spec['roles'] ?? array() ) as $role ) {
-			$lineas[] = (string) $role['label'] . ( ! empty( $role['needs_group'] ) ? ' | ' . self::GROUP_MARK : '' );
+			$marcas   = array(
+				self::GROUP_MARK => ! empty( $role['needs_group'] ),
+				self::PLAN_MARK  => ! empty( $role['fills_plan'] ),
+			);
+			$lineas[] = implode( ' | ', array_merge( array( (string) $role['label'] ), array_keys( array_filter( $marcas ) ) ) );
 		}
 		return implode( "\n", $lineas );
+	}
+
+
+
+
+
+
+
+
+
+
+	public static function plan_roles( $spec ): array {
+		$spec = self::sanitize( $spec );
+		return $spec['enabled'] ? array_keys( array_filter( array_column( $spec['roles'], 'fills_plan', 'key' ) ) ) : array();
 	}
 
 
@@ -7008,6 +7038,7 @@ final class ObserverScope {
 
 namespace Prc\Access;
 
+use Prc\Domain\ApplicationPeople;
 use Prc\Domain\CentreCatalog;
 use Prc\Domain\CentreEligibility;
 use Prc\Domain\PeopleSpec;
@@ -8352,6 +8383,8 @@ final class ProcedureAccess {
 
 
 
+
+
 	public static function can_edit_plan( int $user_id, int $application_id ): bool {
 		return '' === self::why_not_plan( $user_id, $application_id );
 	}
@@ -8364,8 +8397,8 @@ final class ProcedureAccess {
 
 
 	public static function why_not_plan( int $user_id, int $application_id ): string {
-		if ( ! self::can_view_application( $user_id, $application_id, self::VIEW_OWN ) ) {
-			return 'Solo rellena el plan de trabajo de una solicitud su propio centro.';
+		if ( ! self::can_view_application( $user_id, $application_id, self::VIEW_OWN ) && ! self::fills_plan( $user_id, $application_id ) ) {
+			return 'Solo rellenan el plan de trabajo de una solicitud su centro y las personas de su lista de participantes a las que el procedimiento se lo encarga.';
 		}
 		$procedure_id = (int) wp_get_post_parent_id( $application_id );
 		if ( ProcedurePostType::POST_TYPE !== get_post_type( $procedure_id ) || 'publish' !== get_post_status( $procedure_id ) ) {
@@ -8394,14 +8427,76 @@ final class ProcedureAccess {
 
 
 
+
 	public static function can_view_plan( int $user_id, int $application_id ): bool {
 		$revisa = $user_id > 0 && 'publish' === get_post_status( $application_id )
 			&& user_can( $user_id, self::CAP_REVIEW ) && self::in_scope( $user_id, $application_id );
-		if ( ! $revisa && ! self::can_view_application( $user_id, $application_id, self::VIEW_OWN ) ) {
+		if ( ! $revisa && ! self::can_view_application( $user_id, $application_id, self::VIEW_OWN ) && ! self::fills_plan( $user_id, $application_id ) ) {
 			return false;
 		}
 		$spec = PlanSpec::sanitize( get_post_meta( (int) wp_get_post_parent_id( $application_id ), ProcedureMetaKeys::PLAN_SPEC, true ) );
 		return $spec['enabled'] && array() !== $spec['fields'];
+	}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+	public static function fills_plan( int $user_id, int $application_id ): bool {
+		if ( ApplicationPostType::POST_TYPE !== get_post_type( $application_id ) || 'publish' !== get_post_status( $application_id ) ) {
+			return false;
+		}
+		$roles   = PeopleSpec::plan_roles( get_post_meta( (int) wp_get_post_parent_id( $application_id ), ProcedureMetaKeys::PEOPLE_SPEC, true ) );
+		$correos = array() === $roles ? array() : self::account_emails( $user_id );
+		foreach ( array() === $correos ? array() : ApplicationPeople::rows( get_post_meta( $application_id, ApplicationMetaKeys::PEOPLE, true ) ) as $fila ) {
+			if ( in_array( $fila['role'], $roles, true ) && in_array( $fila['email'], $correos, true ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+
+
+
+
+
+
+
+
+
+
+	public static function account_emails( int $user_id ): array {
+		$cuenta = $user_id > 0 ? get_userdata( $user_id ) : false;
+		if ( false === $cuenta ) {
+			return array();
+		}
+
+
+
+
+
+
+		$correos = apply_filters( 'prc_account_emails', array( (string) $cuenta->user_email ), $user_id );
+		$out     = array();
+		foreach ( is_array( $correos ) ? $correos : array() as $correo ) {
+			$correo = is_string( $correo ) ? strtolower( trim( $correo ) ) : '';
+			if ( ProcedureInput::is_email( $correo ) ) {
+				$out[] = $correo;
+			}
+		}
+		return array_values( array_unique( $out ) );
 	}
 
 
@@ -8721,6 +8816,9 @@ namespace Prc\Access;
 
 
 
+
+
+
 if ( ! class_exists( 'Prc\Access\SiteRest', false ) ) {
 final class SiteRest {
 
@@ -8733,6 +8831,7 @@ final class SiteRest {
 		add_filter( 'rest_user_query', array( self::class, 'users' ) );
 		add_filter( 'wp_sitemaps_users_query_args', array( self::class, 'users' ) );
 		add_filter( 'rest_request_before_callbacks', array( self::class, 'user' ), 10, 3 );
+		add_filter( 'rest_request_before_callbacks', array( self::class, 'email' ), 10, 3 );
 		add_filter( 'rest_term_search_query', array( self::class, 'terms' ) );
 		add_filter( 'oembed_response_data', array( self::class, 'oembed_author' ), 10, 2 );
 	}
@@ -8779,6 +8878,35 @@ final class SiteRest {
 			return $response;
 		}
 		return new \WP_Error( 'prc_rest_user_forbidden', 'No puede ver esta cuenta.', array( 'status' => rest_authorization_required_code() ) );
+	}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+	public static function email( $response, $handler, $request ) {
+		unset( $handler );
+		if ( is_wp_error( $response ) || 'GET' === $request->get_method() || ! preg_match( '#^/wp/v2/users/(me|\d+)$#i', $request->get_route(), $ruta ) ) {
+			return $response;
+		}
+		$nuevo  = $request['email'];
+		$cuenta = get_userdata( ctype_digit( $ruta[1] ) ? (int) $ruta[1] : get_current_user_id() );
+		if ( ! is_string( $nuevo ) || current_user_can( 'edit_users' ) || ( false !== $cuenta && 0 === strcasecmp( $nuevo, (string) $cuenta->user_email ) ) ) {
+			return $response;
+		}
+		return new \WP_Error( 'prc_rest_email_forbidden', 'El correo de la cuenta se cambia desde el perfil, que lo confirma con un mensaje a la dirección nueva.', array( 'status' => rest_authorization_required_code() ) );
 	}
 
 
@@ -12209,6 +12337,15 @@ final class Shell {
 		}
 
 
+		$planes = Plan::by_list( $user_id );
+		if ( array() !== $planes ) {
+			$out['plan'] = array(
+				'label' => 1 === count( $planes ) ? 'Plan de trabajo' : 'Planes de trabajo',
+				'url'   => 1 === count( $planes ) ? PlanForm::url( $planes[0] ) : self::url( 'plan' ),
+			);
+		}
+
+
 		if ( ProcedureAccess::can_observe( $user_id ) ) {
 			$out['observe'] = array(
 				'label' => 'Consulta de solicitudes',
@@ -12517,6 +12654,9 @@ final class Shell {
 
 		if ( isset( $secciones['mine'] ) ) {
 			$menu[] = self::entry( $secciones['mine']['label'], $secciones['mine']['url'], 'mine' === $activa );
+		}
+		if ( isset( $secciones['plan'] ) ) {
+			$menu[] = self::entry( $secciones['plan']['label'], $secciones['plan']['url'], 'plan' === $activa );
 		}
 
 
@@ -17678,6 +17818,7 @@ namespace Prc\PublicFront;
 use Prc\Access\ProcedureAccess;
 use Prc\Domain\ApplicationInput;
 use Prc\Domain\PlanSpec;
+use Prc\Meta\ApplicationMetaKeys;
 use Prc\Meta\ProcedureMetaKeys;
 use Prc\PostType\ApplicationPostType;
 use Prc\PostType\PlanItemPostType;
@@ -17990,6 +18131,53 @@ final class Plan {
 			$antes = $fila;
 		}
 		return array_reverse( $out );
+	}
+
+
+
+
+
+
+
+
+
+
+
+	public static function by_list( int $user_id ): array {
+		$busca = array( 'relation' => 'OR' );
+		foreach ( ProcedureAccess::account_emails( $user_id ) as $correo ) {
+			$busca[] = array(
+				'key'     => ApplicationMetaKeys::PEOPLE,
+
+				'value'   => '"' . $correo . '"',
+				'compare' => 'LIKE',
+			);
+		}
+		if ( 1 === count( $busca ) ) {
+			return array();
+		}
+
+
+
+		$ids = get_posts(
+			array(
+				'post_type'   => ApplicationPostType::POST_TYPE,
+				'post_status' => 'publish',
+				'numberposts' => 100,
+				'fields'      => 'ids',
+				'orderby'     => 'date',
+				'order'       => 'DESC',
+				'meta_query'  => $busca,
+			)
+		);
+		return array_values(
+			array_filter(
+				array_map( 'intval', $ids ),
+				static function ( int $id ) use ( $user_id ): bool {
+					return ProcedureAccess::fills_plan( $user_id, $id ) && ProcedureAccess::can_view_plan( $user_id, $id );
+				}
+			)
+		);
 	}
 
 
@@ -19512,6 +19700,9 @@ final class PeopleSpecPanel {
 	public const FIELD_ROLE_GROUP = 'prc_people_role_group';
 
 
+	public const FIELD_ROLE_PLAN = 'prc_people_role_plan';
+
+
 
 
 	public const ARG_HISTORY = 'historial';
@@ -19582,10 +19773,13 @@ final class PeopleSpecPanel {
 		if ( isset( $_POST[ self::FIELD_ROLES ] ) && is_array( $_POST[ self::FIELD_ROLES ] ) ) {
 			$filas  = wp_unslash( $_POST[ self::FIELD_ROLES ] );
 			$grupos = (array) wp_unslash( $_POST[ self::FIELD_ROLE_GROUP ] ?? array() );
+			$planes = (array) wp_unslash( $_POST[ self::FIELD_ROLE_PLAN ] ?? array() );
 			$lineas = array();
 			foreach ( $filas as $i => $rotulo ) {
 				$rotulo   = is_string( $rotulo ) ? sanitize_text_field( $rotulo ) : '';
-				$lineas[] = '' !== $rotulo && ! empty( $grupos[ $i ] ) ? $rotulo . ' | ' . PeopleSpec::GROUP_MARK : $rotulo;
+				$lineas[] = '' === $rotulo ? '' : $rotulo
+					. ( ! empty( $grupos[ $i ] ) ? ' | ' . PeopleSpec::GROUP_MARK : '' )
+					. ( ! empty( $planes[ $i ] ) ? ' | ' . PeopleSpec::PLAN_MARK : '' );
 			}
 			$out['roles'] = implode( "\n", $lineas );
 		}
@@ -31094,24 +31288,31 @@ final class PeopleView {
 
 
 	private static function role_rows( array $p ): string {
-		$max   = (int) ( $p['max_roles'] ?? 0 );
-		$filas = array_slice( (array) ( $p['role_rows'] ?? array() ), 0, $max );
-		$vacia = array(
+		$max    = (int) ( $p['max_roles'] ?? 0 );
+		$filas  = array_slice( (array) ( $p['role_rows'] ?? array() ), 0, $max );
+		$vacia  = array(
 			'label'       => '',
 			'needs_group' => false,
+			'fills_plan'  => false,
 		);
-		$filas = array_merge( $filas, array_fill( 0, max( 0, min( 2, $max - count( $filas ) ) ), $vacia ) );
-		$out   = '<fieldset class="prc-campo prc-campo--completo prc-papeles"><legend class="prc-campo__etiqueta">Papeles</legend>'
-			. '<p class="prc-campo__ayuda" id="prc-people-roles-ayuda">' . esc_html( sprintf( 'Uno por fila, hasta %d; por ejemplo «Coordinación general» y, en otra fila, «Coordinación de eje» con «Exige indicar el grupo» marcada. Para quitar uno, deje su nombre en blanco; cambiarle el nombre no cambia a nadie de papel.', $max ) ) . '</p>';
+		$marcas = array(
+			'grupo' => array( PeopleSpecPanel::FIELD_ROLE_GROUP, 'needs_group', 'Exige indicar el grupo' ),
+			'plan'  => array( PeopleSpecPanel::FIELD_ROLE_PLAN, 'fills_plan', 'Rellena el plan de trabajo' ),
+		);
+		$filas  = array_merge( $filas, array_fill( 0, max( 0, min( 2, $max - count( $filas ) ) ), $vacia ) );
+		$out    = '<fieldset class="prc-campo prc-campo--completo prc-papeles"><legend class="prc-campo__etiqueta">Papeles</legend>'
+			. '<p class="prc-campo__ayuda" id="prc-people-roles-ayuda">' . esc_html( sprintf( 'Uno por fila, hasta %d; por ejemplo «Coordinación general» y, en otra fila, «Coordinación de eje» con «Exige indicar el grupo» marcada. Para quitar uno, deje su nombre en blanco; cambiarle el nombre no cambia a nadie de papel. Con «Rellena el plan de trabajo», las personas de ese papel entran con su cuenta —la del correo con que el centro las dio de alta— y rellenan el plan de su centro, si el procedimiento lo pide; no ven la solicitud ni la lista.', $max ) ) . '</p>';
 		foreach ( $filas as $i => $fila ) {
 			$id   = 'prc-people-role-' . $i;
 			$out .= '<div class="prc-papel">'
 				. '<label class="screen-reader-text" for="' . esc_attr( $id ) . '">' . esc_html( 'Papel ' . ( $i + 1 ) ) . '</label>'
-				. '<input class="prc-control" type="text" id="' . esc_attr( $id ) . '" name="' . esc_attr( PeopleSpecPanel::FIELD_ROLES . '[' . $i . ']' ) . '" value="' . esc_attr( (string) $fila['label'] ) . '" aria-describedby="prc-people-roles-ayuda" />'
-				. '<span class="prc-opcion"><input type="checkbox" id="' . esc_attr( $id . '-grupo' ) . '" name="' . esc_attr( PeopleSpecPanel::FIELD_ROLE_GROUP . '[' . $i . ']' ) . '" value="1"' . checked( ! empty( $fila['needs_group'] ), true, false ) . ' />'
+				. '<input class="prc-control" type="text" id="' . esc_attr( $id ) . '" name="' . esc_attr( PeopleSpecPanel::FIELD_ROLES . '[' . $i . ']' ) . '" value="' . esc_attr( (string) $fila['label'] ) . '" aria-describedby="prc-people-roles-ayuda" />';
+			foreach ( $marcas as $sufijo => list( $campo, $clave, $rotulo ) ) {
+				$out .= '<span class="prc-opcion"><input type="checkbox" id="' . esc_attr( $id . '-' . $sufijo ) . '" name="' . esc_attr( $campo . '[' . $i . ']' ) . '" value="1"' . checked( ! empty( $fila[ $clave ] ), true, false ) . ' />'
 
-				. '<label for="' . esc_attr( $id . '-grupo' ) . '"><span class="screen-reader-text">' . esc_html( 'Papel ' . ( $i + 1 ) . ': ' ) . '</span>Exige indicar el grupo</label></span>'
-				. '</div>';
+					. '<label for="' . esc_attr( $id . '-' . $sufijo ) . '"><span class="screen-reader-text">' . esc_html( 'Papel ' . ( $i + 1 ) . ': ' ) . '</span>' . esc_html( $rotulo ) . '</label></span>';
+			}
+			$out .= '</div>';
 		}
 		return $out . '</fieldset>';
 	}
@@ -31202,18 +31403,38 @@ final class PlanView {
 		if ( '' !== (string) $m['aviso'] ) {
 			return Shell::render( 'Plan de trabajo', '', Shell::notice( 'error', (string) $m['aviso'] ) );
 		}
+		if ( isset( $m['plans'] ) ) {
+			return Shell::render( 'Planes de trabajo', '', self::plans( (array) $m['plans'] ) );
+		}
 		$flash = (array) $m['flash'];
 		$body  = array() !== (array) $m['invalid']
 			? FieldErrorView::summary( (string) $flash['texto'], (array) $m['invalid'] )
 			: Shell::notice( (string) $flash['tipo'], (string) $flash['texto'], true );
 		$body .= '' !== (string) $m['back']
-			? '<p class="prc-volver"><a href="' . esc_url( (string) $m['back'] ) . '">Volver a las solicitudes</a></p>'
+			? '<p class="prc-volver"><a href="' . esc_url( (string) $m['back'] ) . '">' . esc_html( (string) $m['back_label'] ) . '</a></p>'
 			: '';
 		$body .= self::rows( $m ) . self::removed( (array) $m['removed'] );
 		$body .= ! empty( $m['can_edit'] ) ? self::form( $m ) : Shell::notice( 'aviso', (string) $m['why'] );
 
 		$body .= self::history( (array) $m['history'] );
 		return Shell::render( 'Plan de trabajo', trim( (string) $m['title'] . ' · ' . (string) $m['centre'], ' ·' ), $body );
+	}
+
+
+
+
+
+
+
+	private static function plans( array $planes ): string {
+		if ( array() === $planes ) {
+			return Shell::notice( 'aviso', 'No tiene ningún plan de trabajo que rellenar con esta cuenta. El equipo directivo entra al de su centro desde «Solicitudes de mi centro». Las demás personas lo ven aquí cuando su centro las da de alta en la lista de participantes con este mismo correo.' );
+		}
+		$out = '<ul class="prc-planes">';
+		foreach ( $planes as $plan ) {
+			$out .= '<li><a href="' . esc_url( (string) $plan['url'] ) . '">' . esc_html( (string) $plan['title'] ) . '</a> · ' . esc_html( (string) $plan['centre'] ) . '</li>';
+		}
+		return '<section class="prc-seccion-campos"><p class="prc-intro">Su centro le ha encargado rellenar estos planes de trabajo.</p>' . $out . '</ul></section>';
 	}
 
 
@@ -31442,7 +31663,7 @@ final class PlanView {
 			<input type="hidden" name="<?php echo esc_attr( ProcedureEditor::FIELD_PROCEDURE ); ?>" value="<?php echo esc_attr( (string) (int) $m['procedure_id'] ); ?>" />
 			<fieldset class="prc-seccion-campos">
 				<legend class="prc-seccion__titulo">Plan de trabajo</legend>
-				<p class="prc-intro">Con el plan encendido, cada centro con solicitud presentada rellena su plan de trabajo: una lista de acciones, cada una con los campos de abajo. Lo escriben las cuentas del centro; cada cambio queda en el historial de la acción, con quién y cuándo.</p>
+				<p class="prc-intro">Con el plan encendido, cada centro con solicitud presentada rellena su plan de trabajo: una lista de acciones, cada una con los campos de abajo. Lo escriben las cuentas del centro y, si en la pestaña «Participantes» marca «Rellena el plan de trabajo» en un papel, también las personas que el centro dé de alta con él; cada cambio queda en el historial de la acción, con quién y cuándo.</p>
 				<div class="prc-campo prc-campo--completo"><div class="prc-opciones prc-opciones--vertical"><div class="prc-opcion">
 					<input type="checkbox" id="<?php echo esc_attr( PlanPanel::FIELD_ENABLED ); ?>" name="<?php echo esc_attr( PlanPanel::FIELD_ENABLED ); ?>" value="1"<?php checked( ! empty( $p['enabled'] ) ); ?> />
 					<label for="<?php echo esc_attr( PlanPanel::FIELD_ENABLED ); ?>">Pedir a cada centro un plan de trabajo</label>
@@ -33980,6 +34201,10 @@ use Prc\PublicFront\View\PlanView;
 
 
 
+
+
+
+
 if ( ! class_exists( 'Prc\PublicFront\PlanForm', false ) ) {
 final class PlanForm {
 
@@ -34208,6 +34433,12 @@ final class PlanForm {
 
 		$user_id = get_current_user_id();
 
+		if ( $solicitud <= 0 ) {
+			return array(
+				'aviso' => '',
+				'plans' => self::plans( $user_id ),
+			);
+		}
 
 		if ( ApplicationPostType::POST_TYPE !== get_post_type( $solicitud ) || ! ProcedureAccess::can_view_plan( $user_id, $solicitud ) ) {
 			return array( 'aviso' => 'Esa solicitud no existe o no es de su centro, o su procedimiento no pide plan de trabajo.' );
@@ -34218,8 +34449,9 @@ final class PlanForm {
 		$grupos       = array_column( Plan::groups( $procedure_id ), 'label', 'key' );
 		$filas        = Plan::items( $solicitud );
 		$porque       = ProcedureAccess::why_not_plan( $user_id, $solicitud );
-		$propia       = ProcedureAccess::can_view_application( $user_id, $solicitud, ProcedureAccess::VIEW_OWN );
 		$quitadas     = Plan::items( $solicitud, true );
+
+		list( $volver, $rotulo, $suyo ) = self::way_back( $user_id, $solicitud );
 
 
 		$vista   = $filas[ $accion ] ?? $quitadas[ $accion ] ?? null;
@@ -34234,16 +34466,16 @@ final class PlanForm {
 			'aviso'          => '',
 			'application_id' => $solicitud,
 			'title'          => (string) get_post_field( 'post_title', $procedure_id ),
-			'centre'         => trim( (string) get_post_meta( $solicitud, ApplicationMetaKeys::CENTRE_NAME, true ) . ' (' . (string) get_post_meta( $solicitud, ApplicationMetaKeys::CENTRE_CODE, true ) . ')' ),
-			'back'           => $propia ? Shell::url( 'mine' ) : '',
+			'centre'         => self::centre( $solicitud ),
+			'back'           => $volver,
+			'back_label'     => $rotulo,
 			'url'            => self::url( $solicitud ),
 			'fields'         => $spec['fields'],
 			'groups'         => $grupos,
 			'rows'           => self::rows( $solicitud, $filas, $spec['fields'], $grupos, '' === $porque ? self::ANCHOR : self::HISTORY_ANCHOR ),
 			'max'            => PlanSpec::MAX_ITEMS,
 			'can_edit'       => '' === $porque,
-
-			'why'            => $propia ? $porque : '',
+			'why'            => $suyo ? $porque : '',
 			'flash'          => self::flash( $hecho ),
 			'invalid'        => self::$invalid,
 			'viewing'        => null !== $vista ? (int) $vista['id'] : 0,
@@ -34261,6 +34493,54 @@ final class PlanForm {
 			'history'        => null !== $vista ? self::history( (int) $vista['id'] ) : array(),
 			'removed'        => self::removed( $solicitud, $quitadas ),
 		);
+	}
+
+
+
+
+
+
+
+	private static function plans( int $user_id ): array {
+		$out = array();
+		foreach ( Plan::by_list( $user_id ) as $id ) {
+			$out[] = array(
+				'title'  => (string) get_post_field( 'post_title', (int) wp_get_post_parent_id( $id ) ),
+				'centre' => self::centre( $id ),
+				'url'    => self::url( $id ),
+			);
+		}
+		return $out;
+	}
+
+
+
+
+
+
+
+	private static function centre( int $application_id ): string {
+		return trim( (string) get_post_meta( $application_id, ApplicationMetaKeys::CENTRE_NAME, true ) . ' (' . (string) get_post_meta( $application_id, ApplicationMetaKeys::CENTRE_CODE, true ) . ')' );
+	}
+
+
+
+
+
+
+
+
+
+
+
+
+	private static function way_back( int $user_id, int $application_id ): array {
+		if ( ProcedureAccess::can_view_application( $user_id, $application_id, ProcedureAccess::VIEW_OWN ) ) {
+			return array( Shell::url( 'mine' ), 'Volver a las solicitudes', true );
+		}
+		return ProcedureAccess::fills_plan( $user_id, $application_id )
+			? array( Shell::url( 'plan' ), 'Volver a mis planes de trabajo', true )
+			: array( '', '', false );
 	}
 
 

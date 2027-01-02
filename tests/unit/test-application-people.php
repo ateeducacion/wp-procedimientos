@@ -36,11 +36,13 @@ class Test_Application_People extends WP_UnitTestCase {
 							'key'         => 'r1',
 							'label'       => 'Coordinación',
 							'needs_group' => false,
+							'fills_plan'  => false,
 						),
 						array(
 							'key'         => 'r2',
 							'label'       => 'Participante',
 							'needs_group' => true,
+							'fills_plan'  => false,
 						),
 					),
 					'role_seq'         => 2,
@@ -123,11 +125,13 @@ class Test_Application_People extends WP_UnitTestCase {
 					'key'         => 'r1',
 					'label'       => 'Coordinación',
 					'needs_group' => false,
+					'fills_plan'  => false,
 				),
 				array(
 					'key'         => 'r2',
 					'label'       => 'Participante',
 					'needs_group' => true,
+					'fills_plan'  => false,
 				),
 			),
 			$spec['roles']
@@ -160,11 +164,13 @@ class Test_Application_People extends WP_UnitTestCase {
 						'key'         => 'r1',
 						'label'       => 'Coordinación',
 						'needs_group' => false,
+						'fills_plan'  => false,
 					),
 					array(
 						'key'         => 'r2',
 						'label'       => 'Participante',
 						'needs_group' => true,
+						'fills_plan'  => false,
 					),
 				),
 				$res['spec']['roles'],
@@ -194,6 +200,33 @@ class Test_Application_People extends WP_UnitTestCase {
 		);
 		$this->assertSame( array( 'B' ), array_column( $res['spec']['roles'], 'label' ) );
 		$this->assertSame( array( true ), array_column( $res['spec']['roles'], 'needs_group' ) );
+	}
+
+	/**
+	 * «| plan» detrás de un papel dice que sus personas rellenan el plan de
+	 * trabajo; va con «| grupo» en cualquier orden, y se vuelve a escribir igual.
+	 */
+	public function test_the_plan_mark_says_which_roles_fill_the_plan() {
+		$res = PeopleSpec::from_input(
+			array(
+				'enabled' => true,
+				'roles'   => "Coordinación general | plan\nCoordinación de eje | plan | grupo\nParticipante | grupo",
+				'groups'  => 'Eje 1',
+			),
+			PeopleSpec::sanitize( array() )
+		);
+		$this->assertSame( '', $res['error'] );
+		$spec = $res['spec'];
+		$this->assertSame( array( true, true, false ), array_column( $spec['roles'], 'fills_plan' ) );
+		$this->assertSame( array( false, true, true ), array_column( $spec['roles'], 'needs_group' ) );
+		$this->assertSame( array( 'r1', 'r2' ), PeopleSpec::plan_roles( $spec ) );
+		$this->assertSame( "Coordinación general | plan\nCoordinación de eje | grupo | plan\nParticipante | grupo", PeopleSpec::roles_text( $spec ) );
+		$this->assertSame( array( true, true, false ), array_column( PeopleSpec::role_lines( PeopleSpec::roles_text( $spec ) ), 'fills_plan' ) );
+
+		// Con la lista apagada nadie rellena el plan por ella.
+		$this->assertSame( array(), PeopleSpec::plan_roles( array( 'enabled' => false ) + $spec ) );
+		// Un papel que se llama «plan» no es una marca.
+		$this->assertSame( array( 'plan' ), array_column( PeopleSpec::role_lines( 'plan | grupo' ), 'label' ) );
 	}
 
 	/**

@@ -13,6 +13,9 @@ namespace Prc\Access;
  * quita de ellas lo que es del aplicativo y la web no enseña, que es quién firma
  * y cómo se clasifica. Quien gestiona procedimientos las sigue viendo enteras,
  * porque las usa el editor de bloques.
+ *
+ * Una cosa sí se cierra: cambiar por ellas el correo de una cuenta, que es lo
+ * que dice quién rellena el plan de trabajo de un centro ({@see email()}).
  */
 final class SiteRest {
 
@@ -25,6 +28,7 @@ final class SiteRest {
 		add_filter( 'rest_user_query', array( self::class, 'users' ) );
 		add_filter( 'wp_sitemaps_users_query_args', array( self::class, 'users' ) );
 		add_filter( 'rest_request_before_callbacks', array( self::class, 'user' ), 10, 3 );
+		add_filter( 'rest_request_before_callbacks', array( self::class, 'email' ), 10, 3 );
 		add_filter( 'rest_term_search_query', array( self::class, 'terms' ) );
 		add_filter( 'oembed_response_data', array( self::class, 'oembed_author' ), 10, 2 );
 	}
@@ -71,6 +75,35 @@ final class SiteRest {
 			return $response;
 		}
 		return new \WP_Error( 'prc_rest_user_forbidden', 'No puede ver esta cuenta.', array( 'status' => rest_authorization_required_code() ) );
+	}
+
+	/**
+	 * Refuse to change the email of an account through the REST, unless
+	 * whoever asks manages the accounts.
+	 *
+	 * El correo de la cuenta decide quién rellena el plan de trabajo de un
+	 * centro ({@see ProcedureAccess::fills_plan()}, ADR-0056), así que nadie
+	 * puede ponerse uno sin demostrar que el buzón es suyo. El perfil del
+	 * escritorio lo confirma con un mensaje a la dirección nueva; la REST lo
+	 * cambia en el acto, y es la única puerta del núcleo que lo hace. Mandar el
+	 * correo que la cuenta ya tiene no es cambiarlo.
+	 *
+	 * @param mixed                $response Response so far, or a prior error.
+	 * @param array<string, mixed> $handler  Route handler.
+	 * @param \WP_REST_Request     $request  REST request.
+	 * @return mixed
+	 */
+	public static function email( $response, $handler, $request ) {
+		unset( $handler );
+		if ( is_wp_error( $response ) || 'GET' === $request->get_method() || ! preg_match( '#^/wp/v2/users/(me|\d+)$#i', $request->get_route(), $ruta ) ) {
+			return $response;
+		}
+		$nuevo  = $request['email'];
+		$cuenta = get_userdata( ctype_digit( $ruta[1] ) ? (int) $ruta[1] : get_current_user_id() );
+		if ( ! is_string( $nuevo ) || current_user_can( 'edit_users' ) || ( false !== $cuenta && 0 === strcasecmp( $nuevo, (string) $cuenta->user_email ) ) ) {
+			return $response;
+		}
+		return new \WP_Error( 'prc_rest_email_forbidden', 'El correo de la cuenta se cambia desde el perfil, que lo confirma con un mensaje a la dirección nueva.', array( 'status' => rest_authorization_required_code() ) );
 	}
 
 	/**

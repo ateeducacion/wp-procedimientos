@@ -21,6 +21,10 @@ use Prc\PublicFront\View\PlanView;
  * y no va dentro de la solicitud porque un plan son decenas de acciones, y
  * porque se rellena durante meses con el plazo de solicitud ya cerrado.
  *
+ * Sin `?solicitud=` es la lista de los planes que la cuenta rellena por estar
+ * en la lista de participantes de un centro (ADR-0056): es por donde entra
+ * quien no es del equipo directivo, que llega desde «Solicitudes de mi centro».
+ *
  * La pantalla es la lista de acciones y **un** formulario: el de añadir o,
  * con `?accion=`, el de esa acción, con su historial debajo. Tres
  * operaciones, cada una un POST con su nonce sobre una fila; el cambio y la
@@ -244,7 +248,7 @@ final class PlanForm {
 	/**
 	 * Everything the screen decides before painting.
 	 *
-	 * @return array<string, mixed> With `aviso` when there is no plan to show.
+	 * @return array<string, mixed> With `aviso` when there is no plan to show, or `plans` when no application is asked for.
 	 */
 	public static function model(): array {
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- lectura de qué solicitud y qué acción se miran; mutar lleva su nonce.
@@ -254,6 +258,12 @@ final class PlanForm {
 		// phpcs:enable WordPress.Security.NonceVerification.Recommended
 		$user_id = get_current_user_id();
 
+		if ( $solicitud <= 0 ) {
+			return array(
+				'aviso' => '',
+				'plans' => self::plans( $user_id ),
+			);
+		}
 		// Una solicitud que no existe y una que no es suya responden igual.
 		if ( ApplicationPostType::POST_TYPE !== get_post_type( $solicitud ) || ! ProcedureAccess::can_view_plan( $user_id, $solicitud ) ) {
 			return array( 'aviso' => 'Esa solicitud no existe o no es de su centro, o su procedimiento no pide plan de trabajo.' );
@@ -264,8 +274,9 @@ final class PlanForm {
 		$grupos       = array_column( Plan::groups( $procedure_id ), 'label', 'key' );
 		$filas        = Plan::items( $solicitud );
 		$porque       = ProcedureAccess::why_not_plan( $user_id, $solicitud );
-		$propia       = ProcedureAccess::can_view_application( $user_id, $solicitud, ProcedureAccess::VIEW_OWN );
 		$quitadas     = Plan::items( $solicitud, true );
+
+		list( $volver, $rotulo, $suyo ) = self::way_back( $user_id, $solicitud );
 		// La acción que se mira: quien escribe la edita; quien solo lee, lee su
 		// historial. Una quitada solo se lee, la mire quien la mire.
 		$vista   = $filas[ $accion ] ?? $quitadas[ $accion ] ?? null;
@@ -280,16 +291,16 @@ final class PlanForm {
 			'aviso'          => '',
 			'application_id' => $solicitud,
 			'title'          => (string) get_post_field( 'post_title', $procedure_id ),
-			'centre'         => trim( (string) get_post_meta( $solicitud, ApplicationMetaKeys::CENTRE_NAME, true ) . ' (' . (string) get_post_meta( $solicitud, ApplicationMetaKeys::CENTRE_CODE, true ) . ')' ),
-			'back'           => $propia ? Shell::url( 'mine' ) : '',
+			'centre'         => self::centre( $solicitud ),
+			'back'           => $volver,
+			'back_label'     => $rotulo,
 			'url'            => self::url( $solicitud ),
 			'fields'         => $spec['fields'],
 			'groups'         => $grupos,
 			'rows'           => self::rows( $solicitud, $filas, $spec['fields'], $grupos, '' === $porque ? self::ANCHOR : self::HISTORY_ANCHOR ),
 			'max'            => PlanSpec::MAX_ITEMS,
 			'can_edit'       => '' === $porque,
-			// A quien revisa no se le explica por qué no escribe: el plan es del centro.
-			'why'            => $propia ? $porque : '',
+			'why'            => $suyo ? $porque : '',
 			'flash'          => self::flash( $hecho ),
 			'invalid'        => self::$invalid,
 			'viewing'        => null !== $vista ? (int) $vista['id'] : 0,
@@ -307,6 +318,54 @@ final class PlanForm {
 			'history'        => null !== $vista ? self::history( (int) $vista['id'] ) : array(),
 			'removed'        => self::removed( $solicitud, $quitadas ),
 		);
+	}
+
+	/**
+	 * The plans the account fills for being on the list of people of a school.
+	 *
+	 * @param int $user_id User ID.
+	 * @return array<int, array{title:string, centre:string, url:string}>
+	 */
+	private static function plans( int $user_id ): array {
+		$out = array();
+		foreach ( Plan::by_list( $user_id ) as $id ) {
+			$out[] = array(
+				'title'  => (string) get_post_field( 'post_title', (int) wp_get_post_parent_id( $id ) ),
+				'centre' => self::centre( $id ),
+				'url'    => self::url( $id ),
+			);
+		}
+		return $out;
+	}
+
+	/**
+	 * The school of an application, as the screen names it.
+	 *
+	 * @param int $application_id Application post ID.
+	 * @return string
+	 */
+	private static function centre( int $application_id ): string {
+		return trim( (string) get_post_meta( $application_id, ApplicationMetaKeys::CENTRE_NAME, true ) . ' (' . (string) get_post_meta( $application_id, ApplicationMetaKeys::CENTRE_CODE, true ) . ')' );
+	}
+
+	/**
+	 * Where whoever looks at a plan goes back to, and whether the plan is theirs to write.
+	 *
+	 * El equipo directivo vuelve a «Solicitudes de mi centro»; quien entra por
+	 * la lista, a sus planes. A quien revisa no se le explica por qué no
+	 * escribe: el plan es del centro.
+	 *
+	 * @param int $user_id        User ID.
+	 * @param int $application_id Application post ID.
+	 * @return array{0:string, 1:string, 2:bool} URL, its label and whether they write it.
+	 */
+	private static function way_back( int $user_id, int $application_id ): array {
+		if ( ProcedureAccess::can_view_application( $user_id, $application_id, ProcedureAccess::VIEW_OWN ) ) {
+			return array( Shell::url( 'mine' ), 'Volver a las solicitudes', true );
+		}
+		return ProcedureAccess::fills_plan( $user_id, $application_id )
+			? array( Shell::url( 'plan' ), 'Volver a mis planes de trabajo', true )
+			: array( '', '', false );
 	}
 
 	/**

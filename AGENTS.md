@@ -36,8 +36,10 @@ shortcodes son los que dice ahí.
     sitio de destino, con las credenciales del `.env`;
   - `npm run backup` → copia los datos del sitio de destino en
     `.local/backups/`, **antes de cada despliegue**. Solo lee. Guarda las
-    convocatorias, las solicitudes, los ajustes y los datos de usuario del
-    aplicativo, no los ficheros subidos. El sitio necesita una vez el snippet
+    convocatorias, las solicitudes, las acciones del plan de trabajo, los
+    ajustes y los datos de usuario del aplicativo; no los ficheros subidos ni
+    el **historial del plan**, que son revisiones y la exportación de WordPress
+    no las saca (ADR-0055, adenda). El sitio necesita una vez el snippet
     «Copia de datos (solo lectura)», que viene en el paquete del cliente.
 - El repo se monta en el contenedor en `wp-content/prc-dev`.
 - `.local/` es material de investigación del sistema anterior, con datos

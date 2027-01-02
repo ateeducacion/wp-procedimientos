@@ -382,3 +382,55 @@ aplicativo se quita desde su sitio, no se borra desde la red, salvo que el
 código esté activo para toda la red.
 
 Asistencia de IA: Claude Code, claude-fable-5-2.
+
+## Adenda — 2027-01-02 (repaso de la decisión de usar las revisiones)
+
+Se ha vuelto a mirar si las revisiones de WordPress son la forma más sencilla
+de llevar el historial del plan. La decisión se mantiene. Esto es lo que el
+repaso ha encontrado y arriba no estaba, o estaba mal.
+
+**La copia de datos sí se lleva las acciones; lo que no se lleva es su
+historial.** En «Negativas» se dice que la copia de datos del sitio de destino
+no conoce este tipo. No es así: la copia busca los tipos de contenido por el
+prefijo del aplicativo y descarga de cada uno la exportación nativa de
+WordPress, así que `prc_plan_item` entra solo, con su meta. Lo que no entra
+son las revisiones. El núcleo registra el tipo `revision` con `can_export` en
+falso (`wp-includes/post.php`), y la exportación de un tipo solo saca las
+entradas de ese tipo (`export_wp()`, `wp-admin/includes/export.php`). Está
+comprobado en el entorno local: con 7 acciones y 11 revisiones guardadas, la
+exportación de `prc_plan_item` trae 7 entradas y ninguna revisión. Restaurar
+desde esa copia devolvería cada acción como está, sin quién la cambió: el
+historial solo está en la copia de la base de datos del sitio. Se arregla en
+la herramienta de copia y no aquí, porque `export_wp()` no tiene un filtro
+para añadir entradas.
+
+**Una limpieza de revisiones se lleva el historial.** Para WordPress, las
+revisiones del plan son revisiones como las de cualquier página. Una
+herramienta que las limpia para aligerar la base de datos —un plugin de
+optimización, una orden de WP-CLI— borra también estas, sin aviso y sin que
+el aplicativo se entere. `wp_prc_plan_item_revisions_to_keep` protege de los
+ajustes del sitio, no de quien borra a propósito. Es una regla de operación:
+en el sitio de destino no se limpian revisiones sin excluir las de
+`prc_plan_item`. Un historial propio en una meta no tendría este riesgo; es
+el precio de no escribirlo.
+
+**Por qué no la pantalla de revisiones de WordPress.** El núcleo trae una que
+compara dos revisiones. Aquí no sirve por tres razones: está en el
+escritorio, y quien rellena un plan no entra en él; pide `edit_post` sobre la
+entrada, que este tipo deniega a todos a propósito; y compara título,
+contenido y extracto, así que la fila, que va en una meta, no saldría.
+`Plan::history()` son unas veinte líneas que leen esas mismas revisiones y
+dicen quién, cuándo y qué campos. Del núcleo queda a mano, si se pide,
+enseñar el antes y el después de un campo (`wp_text_diff()`) y devolver una
+acción a una versión anterior (`wp_restore_post_revision()`, que restaura
+también las metas revisadas).
+
+**Por qué siguen siendo dos historiales.** El de la solicitud (`prc_log`,
+ADR-0044) anota hechos con su motivo —se retiró, se pidió subsanar, se dio
+una prórroga—, que no son versiones de un contenido. Y una revisión de la
+solicitud copiaría en cada guardado sus metas, entre ellas la lista de
+personas con su DNI, que es lo que la ADR-0041 quiso evitar. El del plan son
+versiones de una fila sin datos de personas, y no caben en un registro con
+tope.
+
+Asistencia de IA: Claude Code, claude-fable-5-2.

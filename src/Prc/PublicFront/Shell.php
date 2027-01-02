@@ -741,24 +741,29 @@ final class Shell {
 					</span>
 				<?php endif; ?>
 				<a class="prc-marca-app" href="<?php echo esc_url( $inicio ); ?>">Procedimientos</a>
-				<?php if ( '' !== $perfil['role'] ) : ?>
+				<?php // Con sesión siempre: quien entra por la lista de participantes no tiene perfil, y sin esto no sabría con qué cuenta está ni cómo salir. ?>
+				<?php if ( is_user_logged_in() ) : ?>
 					<details class="prc-yo">
 						<summary>
 							<span class="prc-yo-ava"><?php echo esc_html( self::initials( $usuario->display_name ) ); ?></span>
 							<span class="prc-yo-txt">
 								<span class="prc-yo-n"><?php echo esc_html( $usuario->display_name ); ?> <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></span>
-								<span class="prc-yo-r"><?php echo esc_html( $perfil['role'] ); ?></span>
-								<span class="prc-yo-r prc-yo-a"><?php echo esc_html( $perfil['scope'] ); ?></span>
+								<?php if ( '' !== $perfil['role'] ) : ?>
+									<span class="prc-yo-r"><?php echo esc_html( $perfil['role'] ); ?></span>
+									<span class="prc-yo-r prc-yo-a"><?php echo esc_html( $perfil['scope'] ); ?></span>
+								<?php endif; ?>
 							</span>
 						</summary>
 						<div class="prc-yo-menu">
+							<?php // En pantalla estrecha la cabecera solo deja las iniciales: el nombre se repite aquí, y el CSS lo enseña solo entonces. ?>
+							<span class="prc-yo-quien"><?php echo esc_html( $usuario->display_name ); ?></span>
 							<?php if ( ProcedureAccess::is_manager() ) : ?>
 								<a href="<?php echo esc_url( admin_url( 'edit.php?post_type=' . ProcedurePostType::POST_TYPE . '&page=' . Settings::PAGE ) ); ?>">Ajustes del aplicativo</a>
 							<?php endif; ?>
 							<a href="<?php echo esc_url( wp_logout_url( $inicio ) ); ?>">Salir</a>
 						</div>
 					</details>
-				<?php elseif ( ! is_user_logged_in() ) : ?>
+				<?php else : ?>
 					<a class="prc-entrar" href="<?php echo esc_url( wp_login_url( self::current_url() ) ); ?>">Acceder</a>
 				<?php endif; ?>
 			</div>

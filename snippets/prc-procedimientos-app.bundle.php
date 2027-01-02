@@ -12582,24 +12582,29 @@ final class Shell {
 					</span>
 				<?php endif; ?>
 				<a class="prc-marca-app" href="<?php echo esc_url( $inicio ); ?>">Procedimientos</a>
-				<?php if ( '' !== $perfil['role'] ) : ?>
+				<?php ?>
+				<?php if ( is_user_logged_in() ) : ?>
 					<details class="prc-yo">
 						<summary>
 							<span class="prc-yo-ava"><?php echo esc_html( self::initials( $usuario->display_name ) ); ?></span>
 							<span class="prc-yo-txt">
 								<span class="prc-yo-n"><?php echo esc_html( $usuario->display_name ); ?> <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></span>
-								<span class="prc-yo-r"><?php echo esc_html( $perfil['role'] ); ?></span>
-								<span class="prc-yo-r prc-yo-a"><?php echo esc_html( $perfil['scope'] ); ?></span>
+								<?php if ( '' !== $perfil['role'] ) : ?>
+									<span class="prc-yo-r"><?php echo esc_html( $perfil['role'] ); ?></span>
+									<span class="prc-yo-r prc-yo-a"><?php echo esc_html( $perfil['scope'] ); ?></span>
+								<?php endif; ?>
 							</span>
 						</summary>
 						<div class="prc-yo-menu">
+							<?php ?>
+							<span class="prc-yo-quien"><?php echo esc_html( $usuario->display_name ); ?></span>
 							<?php if ( ProcedureAccess::is_manager() ) : ?>
 								<a href="<?php echo esc_url( admin_url( 'edit.php?post_type=' . ProcedurePostType::POST_TYPE . '&page=' . Settings::PAGE ) ); ?>">Ajustes del aplicativo</a>
 							<?php endif; ?>
 							<a href="<?php echo esc_url( wp_logout_url( $inicio ) ); ?>">Salir</a>
 						</div>
 					</details>
-				<?php elseif ( ! is_user_logged_in() ) : ?>
+				<?php else : ?>
 					<a class="prc-entrar" href="<?php echo esc_url( wp_login_url( self::current_url() ) ); ?>">Acceder</a>
 				<?php endif; ?>
 			</div>
@@ -40569,7 +40574,9 @@ html:has(> body.prc-app) { overflow-x: clip; }
    aplicativo acotado por ámbito y por centro, saber con cuál se está mirando
    es media respuesta a «¿por qué no veo este procedimiento?». El menú es un
    `details` nativo: sin guion, y se cierra solo al navegar. */
-.prc-yo { margin-left: auto; position: relative; }
+/* Un nombre largo sin espacios se parte y el control encoge: si no, saca
+   de la pantalla el menú, que cuelga de su borde derecho, y con él «Salir». */
+.prc-yo { margin-left: auto; position: relative; min-width: 0; }
 .prc-yo > summary {
   list-style: none;
   display: flex;
@@ -40591,9 +40598,11 @@ html:has(> body.prc-app) { overflow-x: clip; }
   font-weight: 700;
   background: var(--prc-sup-2);
   color: var(--prc-texto);
+  flex: none;
 }
-.prc-yo-txt { display: flex; flex-direction: column; line-height: 1.25; text-align: left; }
-.prc-yo-n { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--prc-texto); }
+.prc-yo-txt { display: flex; flex-direction: column; line-height: 1.25; text-align: left; min-width: 0; }
+.prc-yo-n { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--prc-texto); overflow-wrap: anywhere; }
+.prc-yo-n svg { flex: none; }
 .prc-yo-r { font-size: 12.5px; color: var(--prc-texto-2); }
 .prc-yo-a { font-weight: 600; color: var(--prc-pri); }
 .prc-yo-a::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: currentColor; margin-right: 6px; vertical-align: 1px; }
@@ -40602,6 +40611,7 @@ html:has(> body.prc-app) { overflow-x: clip; }
   right: 0;
   top: calc(100% + 6px);
   min-width: 12rem;
+  max-width: calc(100vw - 32px);
   padding: 6px;
   background: var(--prc-sup);
   border: 1px solid var(--prc-linea);
@@ -40612,6 +40622,9 @@ html:has(> body.prc-app) { overflow-x: clip; }
 }
 .prc-yo-menu a { padding: 10px 12px; border-radius: 8px; color: var(--prc-texto); text-decoration: none; font-size: 14px; }
 .prc-yo-menu a:hover { background: var(--prc-sup-2); color: var(--prc-pri); }
+/* El nombre dentro del menú: solo en pantalla estrecha, donde la cabecera
+   se queda con las iniciales. */
+.prc-yo-quien { display: none; padding: 10px 12px; font-size: 14px; font-weight: 600; color: var(--prc-texto); overflow-wrap: anywhere; }
 
 /* --- el menú -------------------------------------------------------------
 
@@ -41318,6 +41331,7 @@ body.prc-app .prc-btn-borrar {
   .prc-marca { display: none; }
   .prc-marca-app { margin-left: 0; padding-left: 0; border-left: 0; font-size: 16px; }
   .prc-yo-txt { display: none; }
+  .prc-yo-quien { display: block; }
   .prc-yo > summary { padding: 0; }
   .prc-yo-ava { width: 40px; height: 40px; }
   .prc-logo { width: 78px; height: 45px; }

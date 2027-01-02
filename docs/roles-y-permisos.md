@@ -53,7 +53,7 @@ buscar:
 | Los dos roles del entorno local y sus capacidades | `prc_register_roles()`, en `snippets/roles-and-profiles.php` |
 | Los campos «Ámbitos», «Código de centro» y «Zonas de consulta» de la ficha de usuario | El mismo snippet |
 | Quién puede hacer qué con cada procedimiento y cada solicitud | `ProcedureAccess`, en `src/Prc/Access/ProcedureAccess.php` |
-| El código de centro de la persona | `CentreScope::code_for()`, en `src/Prc/Access/CentreScope.php` |
+| De qué centro es la persona y con qué código solicita | `CentreScope::belongs_to()` y `CentreScope::code_for()`, en `src/Prc/Access/CentreScope.php` |
 | Las zonas de quien consulta y sus centros | `ObserverScope::zones_for()` y `ProcedureAccess::observer_codes()`, en `src/Prc/Access/` |
 
 Están separados a propósito: el snippet de roles es un fichero suelto que se
@@ -269,7 +269,7 @@ de la segunda, porque el `auth_callback` de `register_post_meta()` delega en
 
 El centro de la persona es una **meta de usuario** cuya clave devuelve el
 filtro `prc_centre_code_meta_key` —por defecto `prc_centre_code`—, y el
-aplicativo la lee con `CentreScope::code_for( $user_id )`
+aplicativo la lee solo a través de `CentreScope`
 ([ADR-0016](adr/ADR-0016-el-centro-de-la-persona-es-una-meta-configurable.md)).
 La clave es configurable para que el sitio de destino pueda **seguir usando
 la meta que hoy escribe su inicio de sesión**, sin migrar nada.
@@ -277,7 +277,8 @@ la meta que hoy escribe su inicio de sesión**, sin migrar nada.
 **Ser de un centro no es solicitar por él.** El código lo tiene toda cuenta a
 la que el sitio se lo escriba, docentes incluidos. Por eso `CentreScope`
 contesta dos preguntas: `belongs_to()` dice de qué centro es la persona —solo
-lo usa la cabecera— y `code_for()` / `codes_for()`, con qué códigos solicita,
+lo usan la cabecera y el diagnóstico de los ajustes, que lo enseñan sin decidir
+nada— y `code_for()` / `codes_for()`, con qué códigos solicita,
 que para una cuenta con `prc_apply_as_teacher` es **ninguno**: solicita a
 título personal y no presenta, lee ni edita la solicitud de su centro
 (ADR-0037, adenda). Una cuenta es docente o dirección, no las dos.

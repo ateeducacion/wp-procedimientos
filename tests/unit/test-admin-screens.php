@@ -5,6 +5,7 @@
  * @package Prc
  */
 
+use Prc\Access\CentreScope;
 use Prc\Access\ProcedureAccess;
 use Prc\Admin\ProcedureAdmin;
 use Prc\Admin\Settings;
@@ -199,6 +200,24 @@ class Test_Admin_Screens extends WP_UnitTestCase {
 		}
 		$this->assertStringContainsString( '<td>Registrado</td>', $html );
 		$this->assertStringNotContainsString( '<td>Sin registrar</td>', $html );
+	}
+
+	/**
+	 * «Su acotado» dice de qué centro es la cuenta, no con qué código
+	 * solicita: quien tiene todas las capacidades —el superadministrador de
+	 * una red— tiene también la de docente, y leería «Sin código de centro»
+	 * con el código puesto.
+	 */
+	public function test_the_diagnostics_show_the_school_the_account_is_from() {
+		$admin = $this->administrator();
+		get_userdata( $admin )->add_cap( ProcedureAccess::CAP_APPLY_AS_TEACHER );
+		update_user_meta( $admin, CentreScope::meta_key(), '90000001' );
+		$this->acting_as( $admin );
+
+		$html = $this->settings_screen();
+
+		$this->assertStringContainsString( 'Código de centro: 90000001.', $html );
+		$this->assertStringNotContainsString( 'Sin código de centro.', $html );
 	}
 
 	/**

@@ -485,7 +485,8 @@ versionaría y falla con el motivo escrito. Las reglas genéricas están en
   incluidos. Lo que una cuenta puede hacer por un centro se pregunta siempre
   con `CentreScope::code_for()` o `codes_for()`, que a una cuenta con
   `prc_apply_as_teacher` no le dan ninguno; `CentreScope::belongs_to()` solo
-  dice de qué centro es, para la cabecera, y **no decide ningún permiso**.
+  dice de qué centro es, para la cabecera y el diagnóstico de los ajustes, y
+  **no decide ningún permiso**.
 - **La consulta por zona solo lee** (ADR-0043): `prc_view_applications` da
   `read_post` sobre las solicitudes de los centros de sus zonas en un
   procedimiento publicado con `prc_observable`, y nada más; ni editar, ni

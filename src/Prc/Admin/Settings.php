@@ -652,7 +652,10 @@ final class Settings {
 					$names[] = $term->name;
 				}
 			}
-			$code = CentreScope::code_for();
+			// De qué centro es la cuenta, no con qué código solicita: es un
+			// diagnóstico, y a quien tiene también la capacidad de docente
+			// le diría «Sin código de centro» con el código puesto.
+			$code = CentreScope::belongs_to();
 			?>
 			<p>
 				<?php if ( ProcedureAccess::can_edit_all_areas() ) : ?>

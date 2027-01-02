@@ -66,8 +66,9 @@ final class CentreScope {
 	/**
 	 * The school a person is from, whatever they may do for it.
 	 *
-	 * Solo para decirlo —la cabecera—: lo que una cuenta puede hacer por un
-	 * centro lo deciden {@see code_for()} y {@see codes_for()}.
+	 * Solo para decirlo —la cabecera y el diagnóstico de los ajustes—: lo que
+	 * una cuenta puede hacer por un centro lo deciden {@see code_for()} y
+	 * {@see codes_for()}.
 	 *
 	 * @param int $user_id User ID (0 = current).
 	 * @return string Empty when there is no valid code.

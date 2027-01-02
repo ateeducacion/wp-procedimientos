@@ -6385,6 +6385,7 @@ final class CentreScope {
 
 
 
+
 	public static function belongs_to( int $user_id = 0 ): string {
 		return self::read( $user_id, self::meta_key() );
 	}
@@ -37135,7 +37136,10 @@ final class Settings {
 					$names[] = $term->name;
 				}
 			}
-			$code = CentreScope::code_for();
+
+
+
+			$code = CentreScope::belongs_to();
 			?>
 			<p>
 				<?php if ( ProcedureAccess::can_edit_all_areas() ) : ?>

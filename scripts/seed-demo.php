@@ -300,6 +300,32 @@ if ( ! function_exists( 'prc_demo_procedures' ) ) {
 							'closes_at' => prc_demo_day( 30 ),
 						),
 					),
+					// Pide plan de trabajo: el centro lo rellena desde
+					// «Solicitudes de mi centro» (ADR-0055).
+					'prc_plan_spec'            => array(
+						'enabled' => true,
+						'fields'  => array(
+							array(
+								'key'      => 'q1',
+								'label'    => 'Acción',
+								'help'     => 'Qué se va a hacer, en una frase.',
+								'type'     => 'text',
+								'required' => true,
+							),
+							array(
+								'key'      => 'q2',
+								'label'    => 'Trimestre',
+								'type'     => 'single',
+								'required' => true,
+								'choices'  => array( 'Primero', 'Segundo', 'Tercero' ),
+							),
+							array(
+								'key'   => 'q3',
+								'label' => 'Alumnado participante',
+								'type'  => 'number',
+							),
+						),
+					),
 				),
 				'applications' => array(
 					'direccion' => array( 'state' => 'admitted' ),

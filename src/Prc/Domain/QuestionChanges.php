@@ -55,6 +55,36 @@ final class QuestionChanges {
 	}
 
 	/**
+	 * What some sets of answers used: the options chosen and the grid rows answered.
+	 *
+	 * Es lo que no se puede quitar de una pregunta contestada. Vale para las
+	 * respuestas de las solicitudes y para las de las acciones de un plan.
+	 *
+	 * @param array<int, array<string, mixed>> $questions   Normalised questions.
+	 * @param array<int, array<string, mixed>> $answer_sets Answers keyed by question key, one set per application or row.
+	 * @return array<string, array<string, bool>> Question key => option text or row key => true.
+	 */
+	public static function used( array $questions, array $answer_sets ): array {
+		$tipos = array_column( $questions, 'type', 'key' );
+		$out   = array();
+		foreach ( $answer_sets as $respuestas ) {
+			foreach ( $respuestas as $clave => $respuesta ) {
+				$tipo   = (string) ( $tipos[ (string) $clave ] ?? '' );
+				$dichas = array_filter( (array) $respuesta, array( ProcedureQuestions::class, 'is_answer' ) );
+				if ( ProcedureQuestions::TYPE_GRID === $tipo ) {
+					$dichas = array_keys( $dichas );
+				} elseif ( ! ProcedureQuestions::has_choices( $tipo ) ) {
+					continue;
+				}
+				foreach ( $dichas as $valor ) {
+					$out[ (string) $clave ][ (string) $valor ] = true;
+				}
+			}
+		}
+		return $out;
+	}
+
+	/**
 	 * Why a new question list cannot replace the old one, or '' when it can.
 	 *
 	 * Un número con el mínimo por encima del máximo no se guarda nunca. Lo

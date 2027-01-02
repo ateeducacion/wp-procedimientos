@@ -215,6 +215,7 @@ class Test_Procedure_Editor extends WP_UnitTestCase {
 				ProcedureEditor::PANEL_DATA,
 				ProcedureEditor::PANEL_QUESTIONS,
 				ProcedureEditor::PANEL_PEOPLE,
+				ProcedureEditor::PANEL_PLAN,
 				ProcedureEditor::PANEL_PUBLISH,
 				ProcedureEditor::PANEL_ADVANCED,
 				ProcedureEditor::PANEL_APPLICATIONS,

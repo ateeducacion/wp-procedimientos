@@ -518,7 +518,7 @@ final class ApplyFormView {
 	 * @param array<string, string> $invalid Failing field code => what names it.
 	 * @return string
 	 */
-	private static function question( array $p, array $answers, array $files = array(), array $invalid = array() ): string {
+	public static function question( array $p, array $answers, array $files = array(), array $invalid = array() ): string {
 		if ( in_array( (string) $p['type'], array( ProcedureQuestions::TYPE_NUMBER, ProcedureQuestions::TYPE_DATE, ProcedureQuestions::TYPE_GRID ), true ) ) {
 			return MeasuredQuestionView::html( $p, $answers[ (string) $p['key'] ] ?? '', $invalid );
 		}

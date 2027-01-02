@@ -114,6 +114,7 @@ final class ProcedureEditorView {
 			ProcedureEditor::PANEL_APPLICATIONS => ApplicationsPanelView::html( $m ),
 			ProcedureEditor::PANEL_PUBLISH => self::publish_panel( $m ),
 			ProcedureEditor::PANEL_PEOPLE => PeopleView::spec_panel( $m ),
+			ProcedureEditor::PANEL_PLAN => PlanView::spec_panel( $m ),
 			ProcedureEditor::PANEL_ADVANCED => AdvancedPanelView::html( $m ),
 			default => true === $m['nuevo'] ? self::data_panel( $m ) : PanelParts::indexed( self::DATA_INDEX, self::data_panel( $m ) . self::poster_section( $m ) . self::links_section( $m ) ),
 		};
@@ -876,18 +877,7 @@ final class ProcedureEditorView {
 	 * @return string
 	 */
 	private static function questions_panel( array $m ): string {
-		$op        = ProcedureEditor::PANEL_QUESTIONS;
-		$guardas   = (array) $m['questions'];
-		$total     = count( $guardas );
-		$nuevas    = max( 0, min( self::NEW_QUESTIONS, (int) $m['q_max'] - $total ) );
-		$en_blanco = array(
-			'key'      => '',
-			'label'    => '',
-			'help'     => '',
-			'type'     => ProcedureQuestions::TYPE_TEXT,
-			'required' => false,
-			'choices'  => array(),
-		);
+		$op = ProcedureEditor::PANEL_QUESTIONS;
 
 		ob_start();
 		?>
@@ -904,30 +894,60 @@ final class ProcedureEditorView {
 			<p class="prc-intro">¿Los mismos campos que el curso pasado? Abra aquel procedimiento y pulse «Duplicar»: se copia con sus campos, sin plazos ni solicitudes.</p>
 			<?php echo PanelParts::help_link( (string) ( $m['help_questions_url'] ?? '' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- construido escapado. ?>
 
-			<?php foreach ( $guardas as $i => $pregunta ) : ?>
-				<?php echo self::question_row( (int) $i, (array) $pregunta, $m, $total ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- construido escapado. ?>
-			<?php endforeach; ?>
-			<?php for ( $n = 0; $n < $nuevas; $n++ ) : ?>
-				<?php if ( 1 === $n ) : ?>
-					<details class="prc-preguntas-mas">
-						<summary>Añadir otro campo</summary>
-				<?php endif; ?>
-				<?php echo self::question_row( $total + $n, $en_blanco, $m, $total ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- construido escapado. ?>
-			<?php endfor; ?>
-			<?php if ( $nuevas > 1 ) : ?>
-				</details>
-			<?php endif; ?>
-
-			<?php echo self::points_ok( $guardas, (array) ( $m['answers'] ?? array() ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- construido escapado. ?>
+			<?php echo self::question_rows( $m ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- construido escapado. ?>
 			<?php echo PanelParts::submit( 'Guardar los campos' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- construido escapado. ?>
 		</form>
-		<form id="prc-q-mover" method="post" action="<?php echo esc_url( '#' . Shell::NOTICE_ANCHOR ); ?>">
-			<?php wp_nonce_field( ProcedureEditor::nonce_action( ProcedureEditor::OP_MOVE_QUESTION ), ProcedureEditor::nonce_name( ProcedureEditor::OP_MOVE_QUESTION ), false ); ?>
-			<input type="hidden" name="<?php echo esc_attr( ProcedureEditor::FIELD_DO ); ?>" value="<?php echo esc_attr( ProcedureEditor::OP_MOVE_QUESTION ); ?>" />
-			<input type="hidden" name="<?php echo esc_attr( ProcedureEditor::FIELD_PROCEDURE ); ?>" value="<?php echo esc_attr( (string) (int) $m['procedure_id'] ); ?>" />
-		</form>
 		<?php
-		return (string) ob_get_clean();
+		return (string) ob_get_clean() . self::mover_form( $m, ProcedureEditor::OP_MOVE_QUESTION );
+	}
+
+	/**
+	 * The rows of the editor of fields: the saved ones, the blank ones to add
+	 * more and the confirmation of a change of points.
+	 *
+	 * Lo usan «Campos adicionales» y «Plan de trabajo» (ADR-0055): lee
+	 * `questions`, `q_max`, `q_types` y `answers` del modelo.
+	 *
+	 * @param array<string, mixed> $m Model.
+	 * @return string
+	 */
+	public static function question_rows( array $m ): string {
+		$guardas   = (array) $m['questions'];
+		$total     = count( $guardas );
+		$nuevas    = max( 0, min( self::NEW_QUESTIONS, (int) $m['q_max'] - $total ) );
+		$en_blanco = array(
+			'key'      => '',
+			'label'    => '',
+			'help'     => '',
+			'type'     => ProcedureQuestions::TYPE_TEXT,
+			'required' => false,
+			'choices'  => array(),
+		);
+
+		$out = '';
+		foreach ( $guardas as $i => $pregunta ) {
+			$out .= self::question_row( (int) $i, (array) $pregunta, $m, $total );
+		}
+		for ( $n = 0; $n < $nuevas; $n++ ) {
+			$out .= ( 1 === $n ? '<details class="prc-preguntas-mas"><summary>Añadir otro campo</summary>' : '' )
+				. self::question_row( $total + $n, $en_blanco, $m, $total );
+		}
+		return $out . ( $nuevas > 1 ? '</details>' : '' ) . self::points_ok( $guardas, (array) ( $m['answers'] ?? array() ) );
+	}
+
+	/**
+	 * The form the «Subir» and «Bajar» buttons of the rows submit.
+	 *
+	 * @param array<string, mixed> $m  Model.
+	 * @param string               $op Operation that moves a field.
+	 * @return string
+	 */
+	public static function mover_form( array $m, string $op ): string {
+		return '<form id="prc-q-mover" method="post" action="' . esc_url( '#' . Shell::NOTICE_ANCHOR ) . '">'
+			. wp_nonce_field( ProcedureEditor::nonce_action( $op ), ProcedureEditor::nonce_name( $op ), false, false )
+			. '<input type="hidden" name="' . esc_attr( ProcedureEditor::FIELD_DO ) . '" value="' . esc_attr( $op ) . '" />'
+			. '<input type="hidden" name="' . esc_attr( ProcedureEditor::FIELD_PROCEDURE ) . '" value="' . esc_attr( (string) (int) $m['procedure_id'] ) . '" />'
+			. '</form>';
 	}
 
 	/**
@@ -1114,7 +1134,8 @@ final class ProcedureEditorView {
 				<p class="prc-campo__ayuda" id="prc-q-c-help-<?php echo esc_attr( (string) $i ); ?>">Solo para «Una opción» y «Varias opciones». En «Varias opciones», una opción escrita «Texto | 3» vale 3 puntos y quien solicita solo ve «Texto»; la solicitud suma los puntos de lo que marque.</p>
 			</div>
 			<?php echo self::type_fields( $i, $p ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- construido escapado. ?>
-			<?php echo self::delivery_fields( $i, $p, (string) ( $m['today'] ?? '' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- construido escapado. ?>
+			<?php // La entrega con plazo propio es de «Archivo»: donde no lo hay —el plan de trabajo— no se ofrece. ?>
+			<?php echo isset( $m['q_types'][ ProcedureQuestions::TYPE_FILE ] ) ? self::delivery_fields( $i, $p, (string) ( $m['today'] ?? '' ) ) : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- construido escapado. ?>
 			<div class="prc-campo prc-opcion">
 				<input type="checkbox" id="prc-q-r-<?php echo esc_attr( (string) $i ); ?>" name="<?php echo esc_attr( $campo . 'required' ); ?>[<?php echo esc_attr( (string) $i ); ?>]" value="1"
 					<?php checked( (bool) $p['required'] ); ?> />

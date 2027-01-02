@@ -11,12 +11,14 @@ namespace Prc\Access;
 use Prc\Domain\CentreCatalog;
 use Prc\Domain\CentreEligibility;
 use Prc\Domain\PeopleSpec;
+use Prc\Domain\PlanSpec;
 use Prc\Domain\ProcedureInput;
 use Prc\Domain\ProcedureQuestions;
 use Prc\Domain\ProcedureState;
 use Prc\Meta\ApplicationMetaKeys;
 use Prc\Meta\ProcedureMetaKeys;
 use Prc\PostType\ApplicationPostType;
+use Prc\PostType\PlanItemPostType;
 use Prc\PostType\ProcedurePostType;
 use Prc\Taxonomy\ProcedureTaxonomies;
 
@@ -82,6 +84,13 @@ final class ProcedureAccess {
 	 * {@see can_edit_people()}; no la tiene ningún rol (ADR-0041).
 	 */
 	public const CAP_EDIT_PEOPLE = 'prc_edit_people';
+
+	/**
+	 * Meta capacidad: añadir, cambiar o quitar acciones del plan de trabajo
+	 * de una solicitud. La resuelve {@see map_meta_cap()} con
+	 * {@see can_edit_plan()}; no la tiene ningún rol (ADR-0055).
+	 */
+	public const CAP_EDIT_PLAN = 'prc_edit_plan';
 
 	/**
 	 * Consultar, en solo lectura, las solicitudes de los centros de su zona en
@@ -1330,6 +1339,71 @@ final class ProcedureAccess {
 	}
 
 	/**
+	 * Whether the user may add, change or remove rows of the work plan of this application now.
+	 *
+	 * Quién: el centro de la solicitud —cualquier cuenta con su código—. Quien
+	 * revisa lo lee y no lo escribe: el plan es del centro. Cuándo: mientras el
+	 * procedimiento esté publicado y no sea histórico, y la solicitud no esté
+	 * excluida ({@see PlanSpec::why_closed()}). Pasa también por
+	 * `map_meta_cap` ({@see CAP_EDIT_PLAN}).
+	 *
+	 * @param int $user_id        User ID.
+	 * @param int $application_id Application ID.
+	 * @return bool
+	 */
+	public static function can_edit_plan( int $user_id, int $application_id ): bool {
+		return '' === self::why_not_plan( $user_id, $application_id );
+	}
+
+	/**
+	 * Why the user cannot write the work plan of this application now, in words.
+	 *
+	 * @param int $user_id        User ID.
+	 * @param int $application_id Application ID.
+	 * @return string Empty when they can.
+	 */
+	public static function why_not_plan( int $user_id, int $application_id ): string {
+		if ( ! self::can_view_application( $user_id, $application_id, self::VIEW_OWN ) ) {
+			return 'Solo rellena el plan de trabajo de una solicitud su propio centro.';
+		}
+		$procedure_id = (int) wp_get_post_parent_id( $application_id );
+		if ( ProcedurePostType::POST_TYPE !== get_post_type( $procedure_id ) || 'publish' !== get_post_status( $procedure_id ) ) {
+			return 'Ese procedimiento no existe o no está publicado.';
+		}
+		return PlanSpec::why_closed(
+			get_post_meta( $procedure_id, ProcedureMetaKeys::PLAN_SPEC, true ),
+			array(
+				'archived' => self::is_archived( $procedure_id ),
+				'teacher'  => ApplicationMetaKeys::TYPE_TEACHER === get_post_meta( $application_id, ApplicationMetaKeys::APPLICANT_TYPE, true )
+					|| ProcedureMetaKeys::AUDIENCE_TEACHERS === get_post_meta( $procedure_id, ProcedureMetaKeys::AUDIENCE, true ),
+				'review'   => (string) get_post_meta( $application_id, ApplicationMetaKeys::REVIEW_STATE, true ),
+			)
+		);
+	}
+
+	/**
+	 * Whether the user may read the work plan of this application.
+	 *
+	 * El centro de la solicitud y quien la revisa, si el procedimiento pide
+	 * plan. Un plan cerrado se sigue leyendo, también por quien lo revisaba:
+	 * un histórico ya no se revisa ({@see can_review()}), pero leer no es
+	 * revisar, y su taller sigue enlazando el plan.
+	 *
+	 * @param int $user_id        User ID.
+	 * @param int $application_id Application ID.
+	 * @return bool
+	 */
+	public static function can_view_plan( int $user_id, int $application_id ): bool {
+		$revisa = $user_id > 0 && 'publish' === get_post_status( $application_id )
+			&& user_can( $user_id, self::CAP_REVIEW ) && self::in_scope( $user_id, $application_id );
+		if ( ! $revisa && ! self::can_view_application( $user_id, $application_id, self::VIEW_OWN ) ) {
+			return false;
+		}
+		$spec = PlanSpec::sanitize( get_post_meta( (int) wp_get_post_parent_id( $application_id ), ProcedureMetaKeys::PLAN_SPEC, true ) );
+		return $spec['enabled'] && array() !== $spec['fields'];
+	}
+
+	/**
 	 * Why the user cannot touch this procedure, in words.
 	 *
 	 * Lives here so every screen words it the same. The state closes
@@ -1482,6 +1556,9 @@ final class ProcedureAccess {
 		if ( self::CAP_EDIT_PEOPLE === $cap ) {
 			return self::can_edit_people( $user_id, isset( $args[0] ) ? (int) $args[0] : 0 ) ? array( 'exist' ) : array( 'do_not_allow' );
 		}
+		if ( self::CAP_EDIT_PLAN === $cap ) {
+			return self::can_edit_plan( $user_id, isset( $args[0] ) ? (int) $args[0] : 0 ) ? array( 'exist' ) : array( 'do_not_allow' );
+		}
 		// Retirar, restaurar, la prórroga y presentar en nombre de un centro
 		// (PLAN-0003, PR 9): las reglas viven en ApplicationActions, y aquí se
 		// cierran para todas las puertas.
@@ -1493,6 +1570,12 @@ final class ProcedureAccess {
 		}
 		$post_id = isset( $args[0] ) ? (int) $args[0] : 0;
 		$tipo    = $post_id > 0 ? (string) get_post_type( $post_id ) : '';
+		// Una acción del plan no se edita ni se borra por ninguna puerta del
+		// núcleo: solo la escribe el aplicativo, que pregunta por CAP_EDIT_PLAN.
+		// La lee quien lee el plan de su solicitud (ADR-0055).
+		if ( PlanItemPostType::POST_TYPE === $tipo ) {
+			return 'read_post' === $cap && self::can_view_plan( $user_id, (int) wp_get_post_parent_id( $post_id ) ) ? $caps : array( 'do_not_allow' );
+		}
 		if ( ! in_array( $tipo, self::scoped_types(), true ) ) {
 			return $caps;
 		}

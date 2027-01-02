@@ -236,6 +236,13 @@ final class ProcedureMetaKeys {
 
 	public const SIGNATURE_REQUIRED = 'prc_signature_required';
 
+
+
+
+
+
+	public const PLAN_SPEC = 'prc_plan_spec';
+
 	public const STATE_DRAFT     = 'draft';
 	public const STATE_ARCHIVED  = 'archived';
 	public const STATE_RESOLVED  = 'resolved';
@@ -302,6 +309,7 @@ final class ProcedureMetaKeys {
 			self::OBSERVER_EXPORT,
 			self::OBSERVER_NOTIFY,
 			self::SIGNATURE_REQUIRED,
+			self::PLAN_SPEC,
 		);
 	}
 
@@ -2088,6 +2096,36 @@ final class QuestionChanges {
 
 
 
+	public static function used( array $questions, array $answer_sets ): array {
+		$tipos = array_column( $questions, 'type', 'key' );
+		$out   = array();
+		foreach ( $answer_sets as $respuestas ) {
+			foreach ( $respuestas as $clave => $respuesta ) {
+				$tipo   = (string) ( $tipos[ (string) $clave ] ?? '' );
+				$dichas = array_filter( (array) $respuesta, array( ProcedureQuestions::class, 'is_answer' ) );
+				if ( ProcedureQuestions::TYPE_GRID === $tipo ) {
+					$dichas = array_keys( $dichas );
+				} elseif ( ! ProcedureQuestions::has_choices( $tipo ) ) {
+					continue;
+				}
+				foreach ( $dichas as $valor ) {
+					$out[ (string) $clave ][ (string) $valor ] = true;
+				}
+			}
+		}
+		return $out;
+	}
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -3606,6 +3644,198 @@ final class PeopleSpec {
 
 namespace Prc\Domain;
 
+use Prc\Meta\ApplicationMetaKeys;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+if ( ! class_exists( 'Prc\Domain\PlanSpec', false ) ) {
+final class PlanSpec {
+
+
+	public const MAX_ITEMS = 300;
+
+
+
+
+
+
+	public static function types(): array {
+		return array_diff_key( ProcedureQuestions::types(), array( ProcedureQuestions::TYPE_FILE => true ) );
+	}
+
+
+
+
+
+
+
+	public static function sanitize( $raw ): array {
+		$raw    = is_array( $raw ) ? $raw : array();
+		$seq    = is_numeric( $raw['seq'] ?? null ) ? max( 0, (int) $raw['seq'] ) : 0;
+		$fields = ProcedureQuestions::sanitize( $raw['fields'] ?? array(), $seq );
+		return array(
+			'enabled' => ! empty( $raw['enabled'] ),
+			'fields'  => array_values(
+				array_filter(
+					$fields,
+					static function ( array $field ): bool {
+						return ProcedureQuestions::TYPE_FILE !== $field['type'];
+					}
+				)
+			),
+			'seq'     => $seq,
+		);
+	}
+
+
+
+
+
+
+
+
+
+
+
+	public static function why_closed( $raw, array $now ): string {
+		$spec = self::sanitize( $raw );
+		if ( ! $spec['enabled'] || array() === $spec['fields'] || ! empty( $now['teacher'] ) ) {
+			return 'Este procedimiento no pide plan de trabajo.';
+		}
+		if ( ! empty( $now['archived'] ) ) {
+			return 'Este procedimiento es histórico: su plan de trabajo ya no se cambia.';
+		}
+		if ( ApplicationMetaKeys::REVIEW_EXCLUDED === ( $now['review'] ?? '' ) ) {
+			return 'Su solicitud está excluida de este procedimiento: no tiene plan de trabajo que rellenar.';
+		}
+		return '';
+	}
+
+
+
+
+
+
+
+	public static function row( $raw ): array {
+		$raw = is_array( $raw ) ? $raw : array();
+		return array(
+			'group'   => is_string( $raw['group'] ?? null ) ? $raw['group'] : '',
+			'answers' => is_array( $raw['answers'] ?? null ) ? $raw['answers'] : array(),
+			'removed' => ! empty( $raw['removed'] ),
+		);
+	}
+
+
+
+
+
+
+
+
+
+
+
+
+	public static function validate( array $spec, array $groups, array $raw ): array {
+		$raw    = self::row( $raw );
+		$res    = ProcedureQuestions::validate_answers( (array) $spec['fields'], $raw['answers'] );
+		$fields = array();
+		foreach ( $res['errors'] as $key ) {
+			$fields[] = 'answer:' . $key;
+		}
+		$keys  = array_column( $groups, 'key' );
+		$group = array() === $keys ? '' : $raw['group'];
+		if ( array() !== $keys && ! in_array( $group, $keys, true ) ) {
+			$fields[] = 'group';
+		}
+		return array(
+			'ok'     => array() === $fields,
+			'fields' => $fields,
+			'data'   => array(
+				'group'   => $group,
+				'answers' => $res['data'],
+				'removed' => false,
+			),
+		);
+	}
+
+
+
+
+
+
+
+
+	public static function fingerprint( array $row ): string {
+		return substr( hash( 'sha256', (string) wp_json_encode( self::row( $row ) ) ), 0, 16 );
+	}
+
+
+
+
+
+
+
+
+	public static function title( array $spec, array $row ): string {
+		$row = self::row( $row );
+		foreach ( (array) $spec['fields'] as $field ) {
+			if ( ProcedureQuestions::TYPE_YESNO === $field['type'] ) {
+				continue;
+			}
+			$text = trim( (string) preg_replace( '/\s+/u', ' ', ProcedureQuestions::as_text( $field, $row['answers'][ $field['key'] ] ?? '' ) ) );
+			if ( '' !== $text ) {
+				return mb_substr( $text, 0, 120 );
+			}
+		}
+		return '';
+	}
+
+
+
+
+
+
+
+
+
+	public static function changed( array $spec, array $before, array $after ): array {
+		$before = self::row( $before );
+		$after  = self::row( $after );
+		$out    = $before['group'] !== $after['group'] ? array( 'Grupo' ) : array();
+		foreach ( (array) $spec['fields'] as $field ) {
+			$key = (string) $field['key'];
+			if ( ProcedureQuestions::as_text( $field, $before['answers'][ $key ] ?? '' ) !== ProcedureQuestions::as_text( $field, $after['answers'][ $key ] ?? '' ) ) {
+				$out[] = (string) $field['label'];
+			}
+		}
+		return $out;
+	}
+}
+}
+
+
+
+
+
+
+
+
+namespace Prc\Domain;
+
 use Prc\Meta\ProcedureMetaKeys;
 
 
@@ -3679,6 +3909,8 @@ final class ProcedureCopy {
 			ProcedureMetaKeys::CUSTOM_CSS           => self::COPY,
 
 			ProcedureMetaKeys::SIGNATURE_REQUIRED   => self::COPY,
+
+			ProcedureMetaKeys::PLAN_SPEC            => self::COPY,
 
 			ProcedureMetaKeys::QUESTIONS            => self::TRANSFORM,
 			ProcedureMetaKeys::QUESTIONS_SEQ        => self::TRANSFORM,
@@ -6779,12 +7011,14 @@ namespace Prc\Access;
 use Prc\Domain\CentreCatalog;
 use Prc\Domain\CentreEligibility;
 use Prc\Domain\PeopleSpec;
+use Prc\Domain\PlanSpec;
 use Prc\Domain\ProcedureInput;
 use Prc\Domain\ProcedureQuestions;
 use Prc\Domain\ProcedureState;
 use Prc\Meta\ApplicationMetaKeys;
 use Prc\Meta\ProcedureMetaKeys;
 use Prc\PostType\ApplicationPostType;
+use Prc\PostType\PlanItemPostType;
 use Prc\PostType\ProcedurePostType;
 use Prc\Taxonomy\ProcedureTaxonomies;
 
@@ -6851,6 +7085,13 @@ final class ProcedureAccess {
 
 
 	public const CAP_EDIT_PEOPLE = 'prc_edit_people';
+
+
+
+
+
+
+	public const CAP_EDIT_PLAN = 'prc_edit_plan';
 
 
 
@@ -8108,6 +8349,71 @@ final class ProcedureAccess {
 
 
 
+
+
+
+	public static function can_edit_plan( int $user_id, int $application_id ): bool {
+		return '' === self::why_not_plan( $user_id, $application_id );
+	}
+
+
+
+
+
+
+
+
+	public static function why_not_plan( int $user_id, int $application_id ): string {
+		if ( ! self::can_view_application( $user_id, $application_id, self::VIEW_OWN ) ) {
+			return 'Solo rellena el plan de trabajo de una solicitud su propio centro.';
+		}
+		$procedure_id = (int) wp_get_post_parent_id( $application_id );
+		if ( ProcedurePostType::POST_TYPE !== get_post_type( $procedure_id ) || 'publish' !== get_post_status( $procedure_id ) ) {
+			return 'Ese procedimiento no existe o no está publicado.';
+		}
+		return PlanSpec::why_closed(
+			get_post_meta( $procedure_id, ProcedureMetaKeys::PLAN_SPEC, true ),
+			array(
+				'archived' => self::is_archived( $procedure_id ),
+				'teacher'  => ApplicationMetaKeys::TYPE_TEACHER === get_post_meta( $application_id, ApplicationMetaKeys::APPLICANT_TYPE, true )
+					|| ProcedureMetaKeys::AUDIENCE_TEACHERS === get_post_meta( $procedure_id, ProcedureMetaKeys::AUDIENCE, true ),
+				'review'   => (string) get_post_meta( $application_id, ApplicationMetaKeys::REVIEW_STATE, true ),
+			)
+		);
+	}
+
+
+
+
+
+
+
+
+
+
+
+
+
+	public static function can_view_plan( int $user_id, int $application_id ): bool {
+		$revisa = $user_id > 0 && 'publish' === get_post_status( $application_id )
+			&& user_can( $user_id, self::CAP_REVIEW ) && self::in_scope( $user_id, $application_id );
+		if ( ! $revisa && ! self::can_view_application( $user_id, $application_id, self::VIEW_OWN ) ) {
+			return false;
+		}
+		$spec = PlanSpec::sanitize( get_post_meta( (int) wp_get_post_parent_id( $application_id ), ProcedureMetaKeys::PLAN_SPEC, true ) );
+		return $spec['enabled'] && array() !== $spec['fields'];
+	}
+
+
+
+
+
+
+
+
+
+
+
 	public static function why_not_editable( int $user_id, int $post_id ): string {
 		if ( self::can_edit( $user_id, $post_id ) ) {
 			return '';
@@ -8251,6 +8557,9 @@ final class ProcedureAccess {
 		if ( self::CAP_EDIT_PEOPLE === $cap ) {
 			return self::can_edit_people( $user_id, isset( $args[0] ) ? (int) $args[0] : 0 ) ? array( 'exist' ) : array( 'do_not_allow' );
 		}
+		if ( self::CAP_EDIT_PLAN === $cap ) {
+			return self::can_edit_plan( $user_id, isset( $args[0] ) ? (int) $args[0] : 0 ) ? array( 'exist' ) : array( 'do_not_allow' );
+		}
 
 
 
@@ -8262,6 +8571,12 @@ final class ProcedureAccess {
 		}
 		$post_id = isset( $args[0] ) ? (int) $args[0] : 0;
 		$tipo    = $post_id > 0 ? (string) get_post_type( $post_id ) : '';
+
+
+
+		if ( PlanItemPostType::POST_TYPE === $tipo ) {
+			return 'read_post' === $cap && self::can_view_plan( $user_id, (int) wp_get_post_parent_id( $post_id ) ) ? $caps : array( 'do_not_allow' );
+		}
 		if ( ! in_array( $tipo, self::scoped_types(), true ) ) {
 			return $caps;
 		}
@@ -9354,6 +9669,7 @@ use Prc\Access\ObserverScope;
 use Prc\Access\ProcedureAccess;
 use Prc\Domain\CentreEligibility;
 use Prc\Domain\PeopleSpec;
+use Prc\Domain\PlanSpec;
 use Prc\Domain\ProcedureInput;
 use Prc\Domain\ProcedureQuestions;
 use Prc\PostType\ProcedurePostType;
@@ -9497,6 +9813,10 @@ final class ProcedureMetaRegistration {
 			ProcedureMetaKeys::PEOPLE_SPEC          => array(
 				'type'     => 'array',
 				'sanitize' => array( self::class, 'sanitize_people_spec' ),
+			),
+			ProcedureMetaKeys::PLAN_SPEC            => array(
+				'type'     => 'array',
+				'sanitize' => array( self::class, 'sanitize_plan_spec' ),
 			),
 			ProcedureMetaKeys::OBSERVABLE           => array(
 				'type'     => 'boolean',
@@ -9847,6 +10167,18 @@ final class ProcedureMetaRegistration {
 				$spec[ $lista ][ $i ]['label'] = sanitize_text_field( (string) $item['label'] );
 			}
 		}
+		return $spec;
+	}
+
+
+
+
+
+
+
+	public static function sanitize_plan_spec( $value ): array {
+		$spec           = PlanSpec::sanitize( $value );
+		$spec['fields'] = self::sanitize_questions( $spec['fields'] );
 		return $spec;
 	}
 }
@@ -10627,6 +10959,115 @@ final class ApplicationPostType {
 
 
 
+namespace Prc\PostType;
+
+use Prc\Domain\PlanSpec;
+use Prc\Meta\ApplicationMetaRegistration;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+if ( ! class_exists( 'Prc\PostType\PlanItemPostType', false ) ) {
+final class PlanItemPostType {
+
+	public const POST_TYPE = 'prc_plan_item';
+
+
+	public const META = 'prc_plan_row';
+
+
+
+
+
+
+	public static function register(): void {
+		register_post_type(
+			self::POST_TYPE,
+			array(
+				'labels'              => array(
+					'name'          => 'Acciones del plan de trabajo',
+					'singular_name' => 'Acción del plan de trabajo',
+				),
+				'public'              => false,
+				'publicly_queryable'  => false,
+				'show_ui'             => false,
+				'show_in_nav_menus'   => false,
+				'show_in_admin_bar'   => false,
+				'show_in_rest'        => false,
+				'exclude_from_search' => true,
+				'has_archive'         => false,
+				'rewrite'             => false,
+				'query_var'           => false,
+				'supports'            => array( 'title', 'revisions' ),
+				'capability_type'     => array( 'prc_plan_item', 'prc_plan_items' ),
+				'map_meta_cap'        => true,
+				'delete_with_user'    => false,
+			)
+		);
+		register_post_meta(
+			self::POST_TYPE,
+			self::META,
+			array(
+				'type'              => 'array',
+				'single'            => true,
+				'default'           => array(),
+				'sanitize_callback' => array( self::class, 'sanitize' ),
+				'auth_callback'     => '__return_false',
+				'show_in_rest'      => false,
+				'revisions_enabled' => true,
+			)
+		);
+
+
+		add_filter( 'wp_' . self::POST_TYPE . '_revisions_to_keep', array( self::class, 'keep_every_revision' ) );
+	}
+
+
+
+
+
+
+	public static function keep_every_revision(): int {
+		return -1;
+	}
+
+
+
+
+
+
+
+	public static function sanitize( $value ): array {
+		$row            = PlanSpec::row( $value );
+		$row['group']   = sanitize_key( $row['group'] );
+		$row['answers'] = ApplicationMetaRegistration::sanitize_answers( $row['answers'] );
+		return $row;
+	}
+}
+}
+
+
+
+
+
+
+
+
 namespace Prc\Taxonomy;
 
 use Prc\Access\ProcedureAccess;
@@ -11303,6 +11744,7 @@ final class Shell {
 		'editor'    => 'editar-procedimiento',
 		'apply'     => 'solicitud',
 		'mine'      => 'mi-centro',
+		'plan'      => 'plan-de-trabajo',
 		'observe'   => 'consulta-de-solicitudes',
 		'help'      => 'ayuda',
 	);
@@ -11323,6 +11765,7 @@ final class Shell {
 		'editor'    => 'prc_editor',
 		'apply'     => 'prc_apply',
 		'mine'      => 'prc_mine',
+		'plan'      => 'prc_plan',
 		'observe'   => 'prc_observe',
 		'help'      => 'prc_help',
 	);
@@ -12282,9 +12725,20 @@ final class Shell {
 
 
 
+
 	private static function current_url(): string {
 		$destino = is_singular() ? (string) get_permalink() : '';
-		return '' !== $destino ? $destino : home_url( '/' );
+		if ( '' === $destino ) {
+			return home_url( '/' );
+		}
+		foreach ( array( self::ARG_PROCEDURE, PlanForm::ARG_APPLICATION ) as $arg ) {
+
+			$id = isset( $_GET[ $arg ] ) && is_scalar( $_GET[ $arg ] ) ? absint( wp_unslash( $_GET[ $arg ] ) ) : 0;
+			if ( $id > 0 ) {
+				$destino = add_query_arg( $arg, $id, $destino );
+			}
+		}
+		return $destino;
 	}
 
 
@@ -13297,6 +13751,7 @@ use Prc\Access\ProcedureAccess;
 use Prc\Domain\CentreCatalog;
 use Prc\Domain\PeopleSpec;
 use Prc\Domain\ProcedureQuestions;
+use Prc\Domain\QuestionChanges;
 use Prc\Domain\QuestionGrid;
 use Prc\Domain\QuestionPoints;
 use Prc\Meta\ApplicationMetaKeys;
@@ -13571,23 +14026,11 @@ final class Applications {
 
 
 	public static function used_values( int $procedure_id ): array {
-		$tipos = array_column( self::questions( $procedure_id ), 'type', 'key' );
-		$out   = array();
+		$respuestas = array();
 		foreach ( self::for_procedure( $procedure_id ) as $solicitud ) {
-			foreach ( (array) self::meta( (int) $solicitud->ID )[ ApplicationMetaKeys::ANSWERS ] as $clave => $respuesta ) {
-				$tipo   = (string) ( $tipos[ (string) $clave ] ?? '' );
-				$dichas = array_filter( (array) $respuesta, array( ProcedureQuestions::class, 'is_answer' ) );
-				if ( ProcedureQuestions::TYPE_GRID === $tipo ) {
-					$dichas = array_keys( $dichas );
-				} elseif ( ! ProcedureQuestions::has_choices( $tipo ) ) {
-					continue;
-				}
-				foreach ( $dichas as $valor ) {
-					$out[ (string) $clave ][ (string) $valor ] = true;
-				}
-			}
+			$respuestas[] = (array) self::meta( (int) $solicitud->ID )[ ApplicationMetaKeys::ANSWERS ];
 		}
-		return $out;
+		return QuestionChanges::used( self::questions( $procedure_id ), $respuestas );
 	}
 
 
@@ -17232,6 +17675,421 @@ final class People {
 
 namespace Prc\PublicFront;
 
+use Prc\Access\ProcedureAccess;
+use Prc\Domain\ApplicationInput;
+use Prc\Domain\PlanSpec;
+use Prc\Meta\ProcedureMetaKeys;
+use Prc\PostType\ApplicationPostType;
+use Prc\PostType\PlanItemPostType;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+if ( ! class_exists( 'Prc\PublicFront\Plan', false ) ) {
+final class Plan {
+
+	public const ADDED   = 'added';
+	public const CHANGED = 'changed';
+	public const REMOVED = 'removed';
+
+
+
+
+
+
+	public static function register(): void {
+		add_action( 'before_delete_post', array( self::class, 'on_delete' ) );
+
+
+		add_action( 'delete_user', array( self::class, 'on_delete_user' ) );
+		add_action( 'remove_user_from_blog', array( self::class, 'on_delete_user' ) );
+	}
+
+
+
+
+
+
+
+	public static function spec( int $procedure_id ): array {
+		return PlanSpec::sanitize( $procedure_id > 0 ? get_post_meta( $procedure_id, ProcedureMetaKeys::PLAN_SPEC, true ) : array() );
+	}
+
+
+
+
+
+
+
+	public static function enabled( int $procedure_id ): bool {
+		$spec = self::spec( $procedure_id );
+		return $spec['enabled'] && array() !== $spec['fields']
+			&& ProcedureMetaKeys::AUDIENCE_TEACHERS !== get_post_meta( $procedure_id, ProcedureMetaKeys::AUDIENCE, true );
+	}
+
+
+
+
+
+
+
+	public static function groups( int $procedure_id ): array {
+		return (array) People::spec( $procedure_id )['groups'];
+	}
+
+
+
+
+
+
+
+
+	public static function items( int $application_id, bool $removed = false ): array {
+		$out = array();
+		foreach ( self::posts( array( $application_id ) ) as $post ) {
+			$row = PlanSpec::row( get_post_meta( $post->ID, PlanItemPostType::META, true ) );
+			if ( $removed === $row['removed'] ) {
+				$out[ (int) $post->ID ] = array(
+					'id'    => (int) $post->ID,
+					'title' => (string) $post->post_title,
+					'print' => PlanSpec::fingerprint( $row ),
+				) + $row;
+			}
+		}
+		return $out;
+	}
+
+
+
+
+
+
+
+
+
+
+
+	public static function answers_of_procedure( int $procedure_id ): array {
+
+
+
+		$solicitudes = $procedure_id <= 0 ? array() : get_posts(
+			array(
+				'post_type'   => ApplicationPostType::POST_TYPE,
+				'post_parent' => $procedure_id,
+				'post_status' => array( 'publish', 'trash' ),
+				'numberposts' => -1,
+				'fields'      => 'ids',
+			)
+		);
+		$out         = array();
+		foreach ( self::posts( $solicitudes ) as $post ) {
+			$out[ (int) $post->post_parent ][] = PlanSpec::row( get_post_meta( $post->ID, PlanItemPostType::META, true ) )['answers'];
+		}
+		return $out;
+	}
+
+
+
+
+
+
+
+
+	public static function add( int $application_id, array $raw ): array {
+		return self::apply( $application_id, self::ADDED, 0, '', $raw );
+	}
+
+
+
+
+
+
+
+
+
+
+	public static function change( int $application_id, int $item_id, string $huella, array $raw ): array {
+		return self::apply( $application_id, self::CHANGED, $item_id, $huella, $raw );
+	}
+
+
+
+
+
+
+
+
+
+	public static function remove( int $application_id, int $item_id, string $huella ): array {
+		return self::apply( $application_id, self::REMOVED, $item_id, $huella, array() );
+	}
+
+
+
+
+
+
+
+
+
+
+
+	private static function apply( int $application_id, string $change, int $item_id, string $huella, array $raw ): array {
+		$user_id = get_current_user_id();
+		if ( ! user_can( $user_id, ProcedureAccess::CAP_EDIT_PLAN, $application_id ) ) {
+			return self::refused( ProcedureAccess::why_not_plan( $user_id, $application_id ) );
+		}
+		$procedure_id = (int) wp_get_post_parent_id( $application_id );
+		$spec         = self::spec( $procedure_id );
+		$filas        = self::items( $application_id );
+		$antes        = $filas[ $item_id ] ?? null;
+
+		if ( self::ADDED === $change ) {
+			if ( count( $filas ) >= PlanSpec::MAX_ITEMS ) {
+				return self::refused( sprintf( 'El plan ha llegado al máximo de %d acciones. Para añadir otra, quite antes alguna.', PlanSpec::MAX_ITEMS ) );
+			}
+		} elseif ( null === $antes ) {
+			return self::refused( 'Esa acción ya no está en el plan: otra persona de su centro la ha quitado mientras tanto. Revise el plan tal como está ahora.', true );
+		} elseif ( ! hash_equals( (string) $antes['print'], $huella ) ) {
+
+
+
+
+			return self::refused( 'Otra persona de su centro ha cambiado esta acción mientras usted la tenía abierta, y no se ha guardado nada para no pisar su cambio. Abajo está como queda ahora: revísela y vuelva a intentarlo.', true );
+		}
+
+		if ( self::REMOVED === $change ) {
+			$fila = array( 'removed' => true ) + PlanSpec::row( $antes );
+		} else {
+			$res = PlanSpec::validate( $spec, self::groups( $procedure_id ), $raw );
+			if ( ! $res['ok'] ) {
+				$campos  = ApplicationInput::labels( $res['fields'], $spec['fields'] ) + ( in_array( 'group', $res['fields'], true ) ? array( 'group' => 'el grupo' ) : array() );
+				$nombres = array_values( $campos );
+				$ultimo  = (string) array_pop( $nombres );
+				return array(
+					'error'  => 'Revise ' . ( array() === $nombres ? $ultimo : implode( ', ', $nombres ) . ' y ' . $ultimo ) . '.',
+					'fields' => $campos,
+				) + self::refused( '' );
+			}
+
+			$fila = PlanItemPostType::sanitize( $res['data'] );
+
+			if ( null !== $antes && PlanSpec::fingerprint( $fila ) === $antes['print'] ) {
+				return array(
+					'ok' => true,
+					'id' => $item_id,
+				) + self::refused( '' );
+			}
+		}
+
+		$id = self::write( $application_id, $item_id, $fila, PlanSpec::title( $spec, $fila ) );
+		if ( $id <= 0 ) {
+			return self::refused( 'No se ha podido guardar la acción. Vuelva a intentarlo.' );
+		}
+
+
+
+
+
+
+
+
+
+
+
+		do_action( 'prc_plan_changed', $application_id, $change, $id, $user_id );
+
+		return array(
+			'ok'      => true,
+			'changed' => true,
+			'id'      => $id,
+		) + self::refused( '' );
+	}
+
+
+
+
+
+
+
+
+
+
+	private static function write( int $application_id, int $item_id, array $row, string $title ): int {
+		$entrada = array(
+			'post_title' => $title,
+			'meta_input' => array( PlanItemPostType::META => $row ),
+		);
+		if ( $item_id > 0 ) {
+
+
+			$id = wp_update_post( wp_slash( array( 'ID' => $item_id ) + $entrada ), true );
+			return is_wp_error( $id ) ? 0 : (int) $id;
+		}
+		$id = wp_insert_post(
+			wp_slash(
+				$entrada + array(
+					'post_type'   => PlanItemPostType::POST_TYPE,
+					'post_status' => 'publish',
+					'post_parent' => $application_id,
+				)
+			),
+			true
+		);
+		if ( is_wp_error( $id ) ) {
+			return 0;
+		}
+
+		wp_save_post_revision( (int) $id );
+		return (int) $id;
+	}
+
+
+
+
+
+
+
+
+
+
+	public static function history( int $item_id ): array {
+		if ( PlanItemPostType::POST_TYPE !== get_post_type( $item_id ) ) {
+			return array();
+		}
+		$spec  = self::spec( (int) wp_get_post_parent_id( (int) wp_get_post_parent_id( $item_id ) ) );
+		$out   = array();
+		$antes = null;
+		foreach ( array_reverse( wp_get_post_revisions( $item_id ) ) as $revision ) {
+			$fila = PlanSpec::row( get_post_meta( $revision->ID, PlanItemPostType::META, true ) );
+			if ( null === $antes ) {
+				$evento = self::ADDED;
+			} else {
+				$evento = $fila['removed'] && ! $antes['removed'] ? self::REMOVED : self::CHANGED;
+			}
+			$out[] = array(
+				'at'     => (string) $revision->post_date_gmt,
+				'user'   => (int) $revision->post_author,
+				'event'  => $evento,
+				'fields' => self::CHANGED === $evento ? PlanSpec::changed( $spec, $antes, $fila ) : array(),
+			);
+			$antes = $fila;
+		}
+		return array_reverse( $out );
+	}
+
+
+
+
+
+
+
+	public static function on_delete( $post_id ): void {
+		if ( ApplicationPostType::POST_TYPE !== get_post_type( (int) $post_id ) ) {
+			return;
+		}
+		foreach ( self::posts( array( (int) $post_id ) ) as $post ) {
+			wp_delete_post( (int) $post->ID, true );
+		}
+	}
+
+
+
+
+
+
+
+
+
+
+
+
+	public static function on_delete_user( $user_id ): void {
+		global $wpdb;
+
+
+
+		$ids = $wpdb->get_col(
+			$wpdb->prepare(
+				"SELECT r.ID FROM $wpdb->posts r LEFT JOIN $wpdb->posts p ON p.ID = r.post_parent
+				WHERE r.post_author = %d AND ( r.post_type = %s OR ( r.post_type = 'revision' AND p.post_type = %s ) )",
+				(int) $user_id,
+				PlanItemPostType::POST_TYPE,
+				PlanItemPostType::POST_TYPE
+			)
+		);
+		foreach ( $ids as $id ) {
+
+			$wpdb->update( $wpdb->posts, array( 'post_author' => 0 ), array( 'ID' => (int) $id ) );
+			clean_post_cache( (int) $id );
+		}
+	}
+
+
+
+
+
+
+
+	private static function posts( array $application_ids ): array {
+		if ( array() === $application_ids ) {
+			return array();
+		}
+		return get_posts(
+			array(
+				'post_type'       => PlanItemPostType::POST_TYPE,
+				'post_status'     => 'publish',
+				'post_parent__in' => $application_ids,
+				'posts_per_page'  => -1,
+				'orderby'         => 'ID',
+				'order'           => 'ASC',
+			)
+		);
+	}
+
+
+
+
+
+
+
+
+	private static function refused( string $why, bool $stale = false ): array {
+		return array(
+			'ok'      => false,
+			'error'   => $why,
+			'fields'  => array(),
+			'changed' => false,
+			'stale'   => $stale,
+			'id'      => 0,
+		);
+	}
+}
+}
+
+
+
+
+
+
+
+
+namespace Prc\PublicFront;
+
 use Prc\Domain\ApplicationPeople;
 use Prc\Domain\QuestionGrid;
 
@@ -18805,6 +19663,208 @@ final class PeopleSpecPanel {
 
 namespace Prc\PublicFront;
 
+use Prc\Domain\PlanSpec;
+use Prc\Domain\ProcedureQuestions;
+use Prc\Domain\QuestionChanges;
+use Prc\Meta\ProcedureMetaKeys;
+
+
+
+
+
+
+
+
+
+
+if ( ! class_exists( 'Prc\PublicFront\PlanPanel', false ) ) {
+final class PlanPanel {
+
+	public const OP      = 'plan_spec';
+	public const OP_MOVE = 'plan_move';
+
+
+	public const FIELD_ENABLED = 'prc_plan_enabled';
+
+
+
+
+
+
+
+
+
+	private static $refused = null;
+
+
+
+
+
+
+
+
+
+
+	public static function save( int $procedure_id, array $raw, bool $enabled, bool $points_ok ): string {
+		if ( self::for_teachers( $procedure_id ) ) {
+			return 'Los procedimientos para profesorado no tienen plan de trabajo: cada solicitud es de una sola persona. No se ha guardado nada.';
+		}
+		self::$refused = array(
+			'procedure' => $procedure_id,
+			'enabled'   => $enabled,
+			'fields'    => $raw,
+		);
+		$antes         = Plan::spec( $procedure_id );
+		$porque        = QuestionChanges::input_errors( $raw, $antes['fields'] );
+		if ( '' !== $porque ) {
+			return $porque;
+		}
+		$spec       = PlanSpec::sanitize(
+			array(
+				'enabled' => $enabled,
+				'fields'  => $raw,
+				'seq'     => $antes['seq'],
+			)
+		);
+		$respuestas = array_merge( array(), ...array_values( Plan::answers_of_procedure( $procedure_id ) ) );
+		$porque     = QuestionChanges::refusal(
+			$antes['fields'],
+			$spec['fields'],
+			array_fill_keys( array_keys( self::counts( $procedure_id ) ), true ),
+			QuestionChanges::used( $antes['fields'], $respuestas ),
+			$points_ok
+		);
+		if ( '' !== $porque ) {
+			return $porque;
+		}
+		update_post_meta( $procedure_id, ProcedureMetaKeys::PLAN_SPEC, wp_slash( $spec ) );
+		self::$refused = null;
+		return '';
+	}
+
+
+
+
+
+
+
+
+
+
+
+	public static function move( int $procedure_id ): void {
+
+		$pedido  = explode( ':', sanitize_text_field( wp_unslash( (string) ( $_POST[ ProcedureEditor::FIELD_Q_MOVE ] ?? '' ) ) ) . ':' );
+		$spec    = Plan::spec( $procedure_id );
+		$despues = QuestionChanges::move( $spec['fields'], $pedido[0], $pedido[1] );
+		$movido  = $despues !== $spec['fields'];
+		if ( $movido ) {
+			update_post_meta( $procedure_id, ProcedureMetaKeys::PLAN_SPEC, wp_slash( array( 'fields' => $despues ) + $spec ) );
+		}
+		Shell::leave( ProcedureEditor::url( $procedure_id, ProcedureEditor::PANEL_PLAN, $movido ? array( ProcedureEditor::ARG_NOTICE => 'plan-orden' ) : array() ) );
+	}
+
+
+
+
+
+
+
+
+	public static function model( int $procedure_id ): array {
+		$counts = self::counts( $procedure_id );
+		$spec   = self::typed( $procedure_id, Plan::spec( $procedure_id ), $counts );
+		return array(
+			'teachers' => self::for_teachers( $procedure_id ),
+			'enabled'  => $spec['enabled'],
+			'fields'   => $spec['fields'],
+			'types'    => PlanSpec::types(),
+			'counts'   => $counts,
+			'groups'   => array_column( Plan::groups( $procedure_id ), 'label' ),
+		);
+	}
+
+
+
+
+
+
+
+
+
+
+	private static function typed( int $procedure_id, array $spec, array $counts ): array {
+		if ( null === self::$refused || $procedure_id !== self::$refused['procedure'] ) {
+			return $spec;
+		}
+		$guardados = array_column( $spec['fields'], null, 'key' );
+		$enviados  = array();
+		foreach ( self::$refused['fields'] as $campo ) {
+			$clave = (string) ( $campo['key'] ?? '' );
+
+
+			$enviados[] = '' === (string) ( $campo['label'] ?? '' ) && isset( $counts[ $clave ], $guardados[ $clave ] ) ? $guardados[ $clave ] : $campo;
+		}
+		$campos = PlanSpec::sanitize(
+			array(
+				'fields' => $enviados,
+				'seq'    => $spec['seq'],
+			)
+		)['fields'];
+		foreach ( $campos as $i => $campo ) {
+
+			if ( ! isset( $guardados[ $campo['key'] ] ) ) {
+				$campos[ $i ]['key'] = '';
+			}
+		}
+		return array(
+			'enabled' => self::$refused['enabled'],
+			'fields'  => $campos,
+		) + $spec;
+	}
+
+
+
+
+
+
+
+	private static function counts( int $procedure_id ): array {
+		$out = array();
+		foreach ( Plan::answers_of_procedure( $procedure_id ) as $filas ) {
+			$dichas = array();
+			foreach ( $filas as $respuestas ) {
+				$dichas += array_filter( $respuestas, array( ProcedureQuestions::class, 'is_answer' ) );
+			}
+			foreach ( array_keys( $dichas ) as $clave ) {
+				$out[ (string) $clave ] = ( $out[ (string) $clave ] ?? 0 ) + 1;
+			}
+		}
+		return $out;
+	}
+
+
+
+
+
+
+
+	private static function for_teachers( int $procedure_id ): bool {
+		return ProcedureMetaKeys::AUDIENCE_TEACHERS === get_post_meta( $procedure_id, ProcedureMetaKeys::AUDIENCE, true );
+	}
+}
+}
+
+
+
+
+
+
+
+
+
+namespace Prc\PublicFront;
+
 use Prc\Domain\ApplicationFilter;
 use Prc\Meta\ApplicationMetaKeys;
 use Prc\Meta\ProcedureMetaKeys;
@@ -18909,6 +19969,8 @@ final class ApplicationsPanel {
 			'applications' => $filas,
 			'export'       => self::export_model( $procedure_id, $user_id, $res ),
 			'people'       => PeopleSpecPanel::reviews( $res['posts'], $args ),
+
+			'plans'        => Plan::enabled( $procedure_id ) ? array_map( array( PlanForm::class, 'url' ), array_column( $res['posts'], 'ID', 'ID' ) ) : array(),
 			'table'        => self::table( $procedure_id, $res ),
 
 
@@ -25238,6 +26300,9 @@ final class ApplicationsPanelView {
 				<?php endif; ?>
 			</dl>
 			<?php echo PeopleView::review( (array) ( $m['people'][ $id ] ?? array() ) );?>
+			<?php if ( '' !== (string) ( $m['plans'][ $id ] ?? '' ) ) : ?>
+				<p><a href="<?php echo esc_url( (string) $m['plans'][ $id ] ); ?>">Ver el plan de trabajo</a></p>
+			<?php endif; ?>
 			<form class="prc-form prc-form--taller prc-revision__form" method="post" action="<?php echo esc_url( '#' . Shell::NOTICE_ANCHOR ); ?>">
 				<?php wp_nonce_field( ProcedureEditor::nonce_action( $op, $id ), ProcedureEditor::nonce_name( $op, $id ), false ); ?>
 				<input type="hidden" name="<?php echo esc_attr( ProcedureEditor::FIELD_DO ); ?>" value="<?php echo esc_attr( $op ); ?>" />
@@ -25676,6 +26741,7 @@ final class ProcedureEditorView {
 			ProcedureEditor::PANEL_APPLICATIONS => ApplicationsPanelView::html( $m ),
 			ProcedureEditor::PANEL_PUBLISH => self::publish_panel( $m ),
 			ProcedureEditor::PANEL_PEOPLE => PeopleView::spec_panel( $m ),
+			ProcedureEditor::PANEL_PLAN => PlanView::spec_panel( $m ),
 			ProcedureEditor::PANEL_ADVANCED => AdvancedPanelView::html( $m ),
 			default => true === $m['nuevo'] ? self::data_panel( $m ) : PanelParts::indexed( self::DATA_INDEX, self::data_panel( $m ) . self::poster_section( $m ) . self::links_section( $m ) ),
 		};
@@ -26438,18 +27504,7 @@ final class ProcedureEditorView {
 
 
 	private static function questions_panel( array $m ): string {
-		$op        = ProcedureEditor::PANEL_QUESTIONS;
-		$guardas   = (array) $m['questions'];
-		$total     = count( $guardas );
-		$nuevas    = max( 0, min( self::NEW_QUESTIONS, (int) $m['q_max'] - $total ) );
-		$en_blanco = array(
-			'key'      => '',
-			'label'    => '',
-			'help'     => '',
-			'type'     => ProcedureQuestions::TYPE_TEXT,
-			'required' => false,
-			'choices'  => array(),
-		);
+		$op = ProcedureEditor::PANEL_QUESTIONS;
 
 		ob_start();
 		?>
@@ -26466,30 +27521,60 @@ final class ProcedureEditorView {
 			<p class="prc-intro">¿Los mismos campos que el curso pasado? Abra aquel procedimiento y pulse «Duplicar»: se copia con sus campos, sin plazos ni solicitudes.</p>
 			<?php echo PanelParts::help_link( (string) ( $m['help_questions_url'] ?? '' ) );?>
 
-			<?php foreach ( $guardas as $i => $pregunta ) : ?>
-				<?php echo self::question_row( (int) $i, (array) $pregunta, $m, $total );?>
-			<?php endforeach; ?>
-			<?php for ( $n = 0; $n < $nuevas; $n++ ) : ?>
-				<?php if ( 1 === $n ) : ?>
-					<details class="prc-preguntas-mas">
-						<summary>Añadir otro campo</summary>
-				<?php endif; ?>
-				<?php echo self::question_row( $total + $n, $en_blanco, $m, $total );?>
-			<?php endfor; ?>
-			<?php if ( $nuevas > 1 ) : ?>
-				</details>
-			<?php endif; ?>
-
-			<?php echo self::points_ok( $guardas, (array) ( $m['answers'] ?? array() ) );?>
+			<?php echo self::question_rows( $m );?>
 			<?php echo PanelParts::submit( 'Guardar los campos' );?>
 		</form>
-		<form id="prc-q-mover" method="post" action="<?php echo esc_url( '#' . Shell::NOTICE_ANCHOR ); ?>">
-			<?php wp_nonce_field( ProcedureEditor::nonce_action( ProcedureEditor::OP_MOVE_QUESTION ), ProcedureEditor::nonce_name( ProcedureEditor::OP_MOVE_QUESTION ), false ); ?>
-			<input type="hidden" name="<?php echo esc_attr( ProcedureEditor::FIELD_DO ); ?>" value="<?php echo esc_attr( ProcedureEditor::OP_MOVE_QUESTION ); ?>" />
-			<input type="hidden" name="<?php echo esc_attr( ProcedureEditor::FIELD_PROCEDURE ); ?>" value="<?php echo esc_attr( (string) (int) $m['procedure_id'] ); ?>" />
-		</form>
 		<?php
-		return (string) ob_get_clean();
+		return (string) ob_get_clean() . self::mover_form( $m, ProcedureEditor::OP_MOVE_QUESTION );
+	}
+
+
+
+
+
+
+
+
+
+
+
+	public static function question_rows( array $m ): string {
+		$guardas   = (array) $m['questions'];
+		$total     = count( $guardas );
+		$nuevas    = max( 0, min( self::NEW_QUESTIONS, (int) $m['q_max'] - $total ) );
+		$en_blanco = array(
+			'key'      => '',
+			'label'    => '',
+			'help'     => '',
+			'type'     => ProcedureQuestions::TYPE_TEXT,
+			'required' => false,
+			'choices'  => array(),
+		);
+
+		$out = '';
+		foreach ( $guardas as $i => $pregunta ) {
+			$out .= self::question_row( (int) $i, (array) $pregunta, $m, $total );
+		}
+		for ( $n = 0; $n < $nuevas; $n++ ) {
+			$out .= ( 1 === $n ? '<details class="prc-preguntas-mas"><summary>Añadir otro campo</summary>' : '' )
+				. self::question_row( $total + $n, $en_blanco, $m, $total );
+		}
+		return $out . ( $nuevas > 1 ? '</details>' : '' ) . self::points_ok( $guardas, (array) ( $m['answers'] ?? array() ) );
+	}
+
+
+
+
+
+
+
+
+	public static function mover_form( array $m, string $op ): string {
+		return '<form id="prc-q-mover" method="post" action="' . esc_url( '#' . Shell::NOTICE_ANCHOR ) . '">'
+			. wp_nonce_field( ProcedureEditor::nonce_action( $op ), ProcedureEditor::nonce_name( $op ), false, false )
+			. '<input type="hidden" name="' . esc_attr( ProcedureEditor::FIELD_DO ) . '" value="' . esc_attr( $op ) . '" />'
+			. '<input type="hidden" name="' . esc_attr( ProcedureEditor::FIELD_PROCEDURE ) . '" value="' . esc_attr( (string) (int) $m['procedure_id'] ) . '" />'
+			. '</form>';
 	}
 
 
@@ -26676,7 +27761,8 @@ final class ProcedureEditorView {
 				<p class="prc-campo__ayuda" id="prc-q-c-help-<?php echo esc_attr( (string) $i ); ?>">Solo para «Una opción» y «Varias opciones». En «Varias opciones», una opción escrita «Texto | 3» vale 3 puntos y quien solicita solo ve «Texto»; la solicitud suma los puntos de lo que marque.</p>
 			</div>
 			<?php echo self::type_fields( $i, $p );?>
-			<?php echo self::delivery_fields( $i, $p, (string) ( $m['today'] ?? '' ) );?>
+			<?php ?>
+			<?php echo isset( $m['q_types'][ ProcedureQuestions::TYPE_FILE ] ) ? self::delivery_fields( $i, $p, (string) ( $m['today'] ?? '' ) ) : '';?>
 			<div class="prc-campo prc-opcion">
 				<input type="checkbox" id="prc-q-r-<?php echo esc_attr( (string) $i ); ?>" name="<?php echo esc_attr( $campo . 'required' ); ?>[<?php echo esc_attr( (string) $i ); ?>]" value="1"
 					<?php checked( (bool) $p['required'] ); ?> />
@@ -27189,6 +28275,7 @@ final class ProcedureEditor {
 	public const PANEL_APPLICATIONS = 'solicitudes';
 	public const PANEL_PUBLISH      = 'publicacion';
 	public const PANEL_PEOPLE       = 'personas';
+	public const PANEL_PLAN         = 'plan';
 	public const PANEL_ADVANCED     = 'avanzado';
 
 
@@ -27319,6 +28406,8 @@ final class ProcedureEditor {
 		self::OP_MOVE_QUESTION,
 		self::OP_CUSTOM_CODE,
 		self::OP_PEOPLE_SPEC,
+		PlanPanel::OP,
+		PlanPanel::OP_MOVE,
 		self::OP_OBSERVE,
 		self::OP_CENTRES,
 		AdvancedPanel::OP_SIGNATURE,
@@ -27364,6 +28453,8 @@ final class ProcedureEditor {
 		'ordenadas'    => 'Orden de los campos guardado.',
 		'codigo'       => 'Código adicional guardado.',
 		'personas'     => 'Lista de participantes guardada.',
+		'plan'         => 'Plan de trabajo guardado.',
+		'plan-orden'   => 'Orden de los campos del plan guardado.',
 		'consulta'     => 'Consulta de solicitudes guardada.',
 		'centros'      => 'Guardado qué centros pueden solicitar.',
 		'firma'        => 'Firma electrónica guardada.',
@@ -27442,6 +28533,7 @@ final class ProcedureEditor {
 			self::PANEL_DATA         => 'Datos',
 			self::PANEL_QUESTIONS    => 'Campos adicionales',
 			self::PANEL_PEOPLE       => 'Participantes',
+			self::PANEL_PLAN         => 'Plan de trabajo',
 			self::PANEL_PUBLISH      => 'Publicación',
 			self::PANEL_ADVANCED     => 'Avanzado',
 			self::PANEL_APPLICATIONS => 'Solicitudes',
@@ -27581,6 +28673,8 @@ final class ProcedureEditor {
 
 		$sueltas = array(
 			self::OP_PEOPLE_SPEC        => array( self::class, 'save_people_spec' ),
+			PlanPanel::OP               => array( self::class, 'save_plan' ),
+			PlanPanel::OP_MOVE          => array( PlanPanel::class, 'move' ),
 			self::OP_OBSERVE            => array( self::class, 'save_observe' ),
 			AdvancedPanel::OP_SIGNATURE => array( AdvancedPanel::class, 'save_signature' ),
 		);
@@ -27949,6 +29043,40 @@ final class ProcedureEditor {
 
 
 	private static function save_questions( int $procedure_id ): void {
+		$antes  = Applications::questions( $procedure_id );
+		$crudas = self::posted_questions( $antes );
+
+		self::$rejected = QuestionChanges::input_errors( $crudas, $antes );
+		if ( '' !== self::$rejected ) {
+			return;
+		}
+		$seq       = self::question_seq( $procedure_id, $antes );
+		$questions = ProcedureQuestions::sanitize( $crudas, $seq );
+		foreach ( $questions as $question ) {
+			if ( ProcedureQuestions::is_delivery( $question ) && ! ProcedureQuestions::valid_delivery( $question ) ) {
+				self::$rejected = 'Cada entrega con plazo propio necesita fechas válidas de apertura y cierre, en ese orden. No se han guardado los campos.';
+				return;
+			}
+		}
+		self::$rejected = QuestionChanges::refusal( $antes, $questions, Applications::answered_keys( $procedure_id ), Applications::used_values( $procedure_id ), '' !== self::field( self::FIELD_Q_POINTS_OK ) );
+		if ( '' !== self::$rejected ) {
+			return;
+		}
+		update_post_meta( $procedure_id, ProcedureMetaKeys::QUESTIONS_SEQ, $seq );
+		update_post_meta( $procedure_id, ProcedureMetaKeys::QUESTIONS, wp_slash( $questions ) );
+		Shell::leave( self::url( $procedure_id, self::PANEL_QUESTIONS, array( self::ARG_NOTICE => 'preguntas' ) ) );
+	}
+
+
+
+
+
+
+
+
+
+
+	private static function posted_questions( array $antes ): array {
 
 		$claves     = (array) wp_unslash( $_POST[ self::FIELD_Q . 'key' ] ?? array() );
 		$rotulos    = (array) wp_unslash( $_POST[ self::FIELD_Q . 'label' ] ?? array() );
@@ -27967,7 +29095,6 @@ final class ProcedureEditor {
 
 		$rotulos = array_replace( $rotulos, array_fill_keys( array_keys( array_filter( $quitadas ) ), '' ) );
 
-		$antes   = Applications::questions( $procedure_id );
 		$previas = array_column( $antes, null, 'key' );
 		$crudas  = array();
 		foreach ( $rotulos as $i => $rotulo ) {
@@ -27993,26 +29120,7 @@ final class ProcedureEditor {
 				'row_seq'   => (int) ( $previas[ $key ]['row_seq'] ?? 0 ),
 			);
 		}
-
-		self::$rejected = QuestionChanges::input_errors( $crudas, $antes );
-		if ( '' !== self::$rejected ) {
-			return;
-		}
-		$seq       = self::question_seq( $procedure_id, $antes );
-		$questions = ProcedureQuestions::sanitize( $crudas, $seq );
-		foreach ( $questions as $question ) {
-			if ( ProcedureQuestions::is_delivery( $question ) && ! ProcedureQuestions::valid_delivery( $question ) ) {
-				self::$rejected = 'Cada entrega con plazo propio necesita fechas válidas de apertura y cierre, en ese orden. No se han guardado los campos.';
-				return;
-			}
-		}
-		self::$rejected = QuestionChanges::refusal( $antes, $questions, Applications::answered_keys( $procedure_id ), Applications::used_values( $procedure_id ), '' !== self::field( self::FIELD_Q_POINTS_OK ) );
-		if ( '' !== self::$rejected ) {
-			return;
-		}
-		update_post_meta( $procedure_id, ProcedureMetaKeys::QUESTIONS_SEQ, $seq );
-		update_post_meta( $procedure_id, ProcedureMetaKeys::QUESTIONS, wp_slash( $questions ) );
-		Shell::leave( self::url( $procedure_id, self::PANEL_QUESTIONS, array( self::ARG_NOTICE => 'preguntas' ) ) );
+		return $crudas;
 	}
 
 
@@ -28067,6 +29175,24 @@ final class ProcedureEditor {
 		self::$rejected = PeopleSpecPanel::save( $procedure_id );
 		if ( '' === self::$rejected ) {
 			Shell::leave( self::url( $procedure_id, self::PANEL_PEOPLE, array( self::ARG_NOTICE => 'personas' ) ) );
+		}
+	}
+
+
+
+
+
+
+
+	private static function save_plan( int $procedure_id ): void {
+		self::$rejected = PlanPanel::save(
+			$procedure_id,
+			self::posted_questions( Plan::spec( $procedure_id )['fields'] ),
+			'' !== self::field( PlanPanel::FIELD_ENABLED ),
+			'' !== self::field( self::FIELD_Q_POINTS_OK )
+		);
+		if ( '' === self::$rejected ) {
+			Shell::leave( self::url( $procedure_id, self::PANEL_PLAN, array( self::ARG_NOTICE => 'plan' ) ) );
 		}
 	}
 
@@ -28529,6 +29655,8 @@ final class ProcedureEditor {
 			'table'                   => array(),
 			'review_states'           => ApplicationMetaKeys::review_states(),
 			'people_spec'             => array(),
+			'plan'                    => array(),
+			'plans'                   => array(),
 			'people'                  => array(),
 			'observe'                 => array(),
 			'advanced'                => array(),
@@ -28669,6 +29797,9 @@ final class ProcedureEditor {
 			} else {
 				$m['observe_status'] = ObserveSettings::status( $procedure_id );
 			}
+		}
+		if ( self::PANEL_PLAN === $m['panel'] ) {
+			$m['plan'] = PlanPanel::model( $procedure_id );
 		}
 		if ( self::PANEL_APPLICATIONS === $m['panel'] ) {
 
@@ -30043,6 +31174,308 @@ final class PeopleView {
 
 namespace Prc\PublicFront\View;
 
+use Prc\Domain\ProcedureQuestions;
+use Prc\PublicFront\Assets;
+use Prc\PublicFront\PlanForm;
+use Prc\PublicFront\PlanPanel;
+use Prc\PublicFront\ProcedureEditor;
+use Prc\PublicFront\Shell;
+
+
+
+
+
+
+
+
+
+if ( ! class_exists( 'Prc\PublicFront\View\PlanView', false ) ) {
+final class PlanView {
+
+
+
+
+
+
+
+	public static function html( array $m ): string {
+		if ( '' !== (string) $m['aviso'] ) {
+			return Shell::render( 'Plan de trabajo', '', Shell::notice( 'error', (string) $m['aviso'] ) );
+		}
+		$flash = (array) $m['flash'];
+		$body  = array() !== (array) $m['invalid']
+			? FieldErrorView::summary( (string) $flash['texto'], (array) $m['invalid'] )
+			: Shell::notice( (string) $flash['tipo'], (string) $flash['texto'], true );
+		$body .= '' !== (string) $m['back']
+			? '<p class="prc-volver"><a href="' . esc_url( (string) $m['back'] ) . '">Volver a las solicitudes</a></p>'
+			: '';
+		$body .= self::rows( $m ) . self::removed( (array) $m['removed'] );
+		$body .= ! empty( $m['can_edit'] ) ? self::form( $m ) : Shell::notice( 'aviso', (string) $m['why'] );
+
+		$body .= self::history( (array) $m['history'] );
+		return Shell::render( 'Plan de trabajo', trim( (string) $m['title'] . ' · ' . (string) $m['centre'], ' ·' ), $body );
+	}
+
+
+
+
+
+
+
+
+	private static function rows( array $m ): string {
+		$filas    = (array) $m['rows'];
+		$editable = ! empty( $m['can_edit'] );
+		$grupos   = array() !== (array) $m['groups'];
+		$titulo   = '<h2 class="prc-seccion__titulo" id="prc-plan-lista">' . esc_html( sprintf( 'Acciones del plan (%d)', count( $filas ) ) ) . '</h2>';
+		if ( array() === $filas ) {
+			return '<section class="prc-seccion-campos" aria-labelledby="prc-plan-lista">' . $titulo
+				. '<p class="prc-vacio">Este plan todavía no tiene acciones.</p></section>';
+		}
+
+		ob_start();
+		?>
+		<section class="prc-seccion-campos" aria-labelledby="prc-plan-lista">
+			<?php echo $titulo;?>
+			<div class="prc-tabla-caja">
+				<table class="prc-tabla prc-tabla--densa">
+					<caption class="screen-reader-text">Acciones del plan de trabajo</caption>
+					<thead>
+						<tr>
+							<th class="prc-th" scope="col">Acción</th>
+							<?php if ( $grupos ) : ?>
+								<th class="prc-th" scope="col">Grupo</th>
+							<?php endif; ?>
+							<th class="prc-th" scope="col"><?php echo $editable ? 'Editar o quitar' : 'Historial'; ?></th>
+						</tr>
+					</thead>
+					<tbody>
+						<?php foreach ( $filas as $fila ) : ?>
+							<tr<?php echo (int) $fila['id'] === (int) $m['viewing'] ? ' class="prc-subsanar"' : ''; ?>>
+								<th scope="row" class="prc-celda prc-celda--titulo">
+									<details>
+										<summary><?php echo esc_html( (string) $fila['title'] ); ?></summary>
+										<dl class="prc-respuestas">
+											<?php foreach ( (array) $fila['data'] as $dato ) : ?>
+												<dt><?php echo esc_html( (string) $dato['label'] ); ?></dt>
+												<dd><?php echo nl2br( esc_html( (string) $dato['text'] ) ); ?></dd>
+											<?php endforeach; ?>
+										</dl>
+									</details>
+								</th>
+								<?php if ( $grupos ) : ?>
+									<td class="prc-celda" data-rotulo="Grupo"><?php echo esc_html( (string) $fila['group'] ); ?></td>
+								<?php endif; ?>
+								<?php if ( $editable ) : ?>
+									<td class="prc-celda" data-rotulo="Editar o quitar"><?php echo self::remove_form( $m, (array) $fila );?></td>
+								<?php else : ?>
+									<td class="prc-celda" data-rotulo="Historial"><a href="<?php echo esc_url( (string) $fila['edit'] ); ?>" title="<?php echo esc_attr( 'Ver el historial de «' . (string) $fila['title'] . '»' ); ?>">Ver el historial</a></td>
+								<?php endif; ?>
+							</tr>
+						<?php endforeach; ?>
+					</tbody>
+				</table>
+			</div>
+		</section>
+		<?php
+		return (string) ob_get_clean();
+	}
+
+
+
+
+
+
+
+
+
+
+	private static function remove_form( array $m, array $fila ): string {
+		$pregunta = sprintf( '¿Quitar «%s» del plan de trabajo? Quedará anotado en su historial.', (string) $fila['title'] );
+		return '<form class="prc-acciones" method="post" action="' . esc_url( '#' . Shell::NOTICE_ANCHOR ) . '"'
+			. ' data-prc-confirm="' . esc_attr( $pregunta ) . '" data-prc-confirm-ok="Quitar">'
+			. self::hidden( $m, PlanForm::OP_REMOVE, (int) $fila['id'], (string) $fila['print'] )
+			. '<a class="' . esc_attr( Assets::button_class() ) . '" href="' . esc_url( (string) $fila['edit'] ) . '" title="' . esc_attr( 'Editar «' . (string) $fila['title'] . '»' ) . '">Editar</a>'
+			. '<button type="submit" class="' . esc_attr( Assets::button_class( 'danger' ) ) . '" title="' . esc_attr( 'Quitar «' . (string) $fila['title'] . '»' ) . '">Quitar</button>'
+			. '</form>';
+	}
+
+
+
+
+
+
+
+
+
+
+	private static function hidden( array $m, string $op, int $item = 0, string $huella = '' ): string {
+		$solicitud = (int) $m['application_id'];
+		$campos    = array(
+			PlanForm::NONCE_FIELD       => wp_create_nonce( PlanForm::nonce_action( $op, $solicitud ) ),
+			PlanForm::FIELD_OP          => $op,
+			PlanForm::FIELD_APPLICATION => (string) $solicitud,
+		);
+		if ( $item > 0 ) {
+			$campos[ PlanForm::FIELD_ITEM ]  = (string) $item;
+			$campos[ PlanForm::FIELD_PRINT ] = $huella;
+		}
+		$out = '';
+		foreach ( $campos as $nombre => $valor ) {
+			$out .= '<input type="hidden" name="' . esc_attr( $nombre ) . '" value="' . esc_attr( $valor ) . '" />';
+		}
+		return $out;
+	}
+
+
+
+
+
+
+
+	private static function form( array $m ): string {
+		$editando = (int) $m['editing'];
+		$form     = (array) $m['form'];
+		$falla    = (array) $m['invalid'];
+		if ( 0 === $editando && count( (array) $m['rows'] ) >= (int) $m['max'] ) {
+			return Shell::notice( 'aviso', sprintf( 'El plan ha llegado al máximo de %d acciones. Para añadir otra, quite antes alguna.', (int) $m['max'] ) );
+		}
+
+		ob_start();
+		?>
+		<section class="prc-seccion-campos" id="<?php echo esc_attr( PlanForm::ANCHOR ); ?>" aria-labelledby="prc-plan-accion-titulo">
+			<h2 class="prc-seccion__titulo" id="prc-plan-accion-titulo"><?php echo $editando > 0 ? 'Editar la acción' : 'Añadir una acción'; ?></h2>
+			<form class="prc-form" method="post" action="<?php echo esc_url( '#' . Shell::NOTICE_ANCHOR ); ?>" data-prc-dirty-guard>
+				<?php echo self::hidden( $m, $editando > 0 ? PlanForm::OP_CHANGE : PlanForm::OP_ADD, $editando, (string) $m['print'] );?>
+				<div class="prc-seccion__cuerpo">
+					<?php if ( array() !== (array) $m['groups'] ) : ?>
+						<div class="prc-campo prc-campo--medio">
+							<label class="prc-campo__etiqueta" for="prc-group">Grupo <?php echo ApplyFormView::REQUIRED_MARK;?></label>
+							<select class="prc-control<?php echo esc_attr( FieldErrorView::css( $falla, 'group' ) ); ?>" id="prc-group" name="<?php echo esc_attr( PlanForm::FIELD_GROUP ); ?>" required<?php echo FieldErrorView::attrs( $falla, 'group' );?>>
+								<option value="">Elija un grupo</option>
+								<?php foreach ( (array) $m['groups'] as $clave => $rotulo ) : ?>
+									<option value="<?php echo esc_attr( (string) $clave ); ?>"<?php selected( (string) $form['group'], (string) $clave ); ?>><?php echo esc_html( (string) $rotulo ); ?></option>
+								<?php endforeach; ?>
+							</select>
+							<?php echo FieldErrorView::feedback( $falla, 'group' );?>
+						</div>
+					<?php endif; ?>
+					<?php foreach ( (array) $m['fields'] as $campo ) : ?>
+						<?php echo ApplyFormView::question( (array) $campo, (array) $form['answers'], array(), $falla );?>
+					<?php endforeach; ?>
+				</div>
+				<p class="prc-acciones">
+					<button type="submit" class="<?php echo esc_attr( Assets::button_class( true ) ); ?>"><?php echo $editando > 0 ? 'Guardar los cambios' : 'Añadir la acción'; ?></button>
+					<?php if ( $editando > 0 ) : ?>
+						<a class="<?php echo esc_attr( Assets::button_class() ); ?>" href="<?php echo esc_url( (string) $m['url'] ); ?>">Dejar de editar</a>
+					<?php endif; ?>
+				</p>
+			</form>
+		</section>
+		<?php
+		return (string) ob_get_clean();
+	}
+
+
+
+
+
+
+
+
+	private static function removed( array $filas ): string {
+		if ( array() === $filas ) {
+			return '';
+		}
+		$out = '<details class="prc-historial-caja"><summary class="prc-revision__abrir">' . esc_html( sprintf( 'Acciones quitadas (%d)', count( $filas ) ) ) . '</summary><ul class="prc-historial">';
+		foreach ( $filas as $fila ) {
+			$out .= '<li>' . esc_html( sprintf( '«%1$s» · quitada el %2$s · %3$s', $fila['title'], $fila['when'], $fila['who'] ) )
+				. ' · <a href="' . esc_url( $fila['history'] ) . '">Ver el historial</a></li>';
+		}
+		return $out . '</ul></details>';
+	}
+
+
+
+
+
+
+
+	private static function history( array $entries ): string {
+		if ( array() === $entries ) {
+			return '';
+		}
+		$out = '<details class="prc-historial-caja" id="' . esc_attr( PlanForm::HISTORY_ANCHOR ) . '" open><summary class="prc-revision__abrir">Historial de la acción</summary><ol class="prc-historial">';
+		foreach ( $entries as $entrada ) {
+			$out .= '<li>' . esc_html( implode( ' · ', array( $entrada['when'], $entrada['who'], $entrada['what'] ) ) ) . '</li>';
+		}
+		return $out . '</ol></details>';
+	}
+
+
+
+
+
+
+
+	public static function spec_panel( array $m ): string {
+		$p  = (array) ( $m['plan'] ?? array() );
+		$op = PlanPanel::OP;
+		if ( ! empty( $p['teachers'] ) ) {
+			return '<section class="prc-seccion-campos"><h2 class="prc-seccion__titulo">Plan de trabajo</h2>'
+				. '<p class="prc-intro">Este procedimiento es para profesorado: cada solicitud es de una sola persona y no tiene plan de trabajo.</p></section>';
+		}
+
+		$editor = array(
+			'questions' => (array) ( $p['fields'] ?? array() ),
+			'q_types'   => (array) ( $p['types'] ?? array() ),
+			'answers'   => (array) ( $p['counts'] ?? array() ),
+			'q_max'     => ProcedureQuestions::MAX,
+		) + $m;
+		$grupos = (array) ( $p['groups'] ?? array() );
+
+		ob_start();
+		?>
+		<form class="prc-form prc-form--taller" method="post" action="<?php echo esc_url( '#' . Shell::NOTICE_ANCHOR ); ?>" data-prc-dirty-guard>
+			<?php wp_nonce_field( ProcedureEditor::nonce_action( $op ), ProcedureEditor::nonce_name( $op ), false ); ?>
+			<input type="hidden" name="<?php echo esc_attr( ProcedureEditor::FIELD_DO ); ?>" value="<?php echo esc_attr( $op ); ?>" />
+			<input type="hidden" name="<?php echo esc_attr( ProcedureEditor::FIELD_PROCEDURE ); ?>" value="<?php echo esc_attr( (string) (int) $m['procedure_id'] ); ?>" />
+			<fieldset class="prc-seccion-campos">
+				<legend class="prc-seccion__titulo">Plan de trabajo</legend>
+				<p class="prc-intro">Con el plan encendido, cada centro con solicitud presentada rellena su plan de trabajo: una lista de acciones, cada una con los campos de abajo. Lo escriben las cuentas del centro; cada cambio queda en el historial de la acción, con quién y cuándo.</p>
+				<div class="prc-campo prc-campo--completo"><div class="prc-opciones prc-opciones--vertical"><div class="prc-opcion">
+					<input type="checkbox" id="<?php echo esc_attr( PlanPanel::FIELD_ENABLED ); ?>" name="<?php echo esc_attr( PlanPanel::FIELD_ENABLED ); ?>" value="1"<?php checked( ! empty( $p['enabled'] ) ); ?> />
+					<label for="<?php echo esc_attr( PlanPanel::FIELD_ENABLED ); ?>">Pedir a cada centro un plan de trabajo</label>
+				</div></div></div>
+				<p class="prc-campo__ayuda prc-campo--completo">
+					<?php
+					echo esc_html(
+						array() !== $grupos
+							? 'Cada acción va en uno de los grupos de «Participantes»: ' . implode( ', ', $grupos ) . '.'
+							: 'Para repartir las acciones en grupos, defínalos en «Participantes».'
+					);
+					?>
+				</p>
+			</fieldset>
+			<p class="prc-intro">Los campos de cada acción. El primero que se conteste le da nombre en la lista. «Subir» y «Bajar» cambian el orden al momento: guarde antes lo que haya escrito.</p>
+			<?php echo ProcedureEditorView::question_rows( $editor );?>
+			<?php echo PanelParts::submit( 'Guardar el plan de trabajo' );?>
+		</form>
+		<?php
+		return (string) ob_get_clean() . ProcedureEditorView::mover_form( $m, PlanPanel::OP_MOVE );
+	}
+}
+}
+
+
+
+
+
+
+
+
+namespace Prc\PublicFront\View;
+
 use Prc\Meta\ApplicationMetaKeys;
 use Prc\PublicFront\Assets;
 use Prc\PublicFront\PeopleForm;
@@ -31006,7 +32439,7 @@ final class ApplyFormView {
 
 
 
-	private static function question( array $p, array $answers, array $files = array(), array $invalid = array() ): string {
+	public static function question( array $p, array $answers, array $files = array(), array $invalid = array() ): string {
 		if ( in_array( (string) $p['type'], array( ProcedureQuestions::TYPE_NUMBER, ProcedureQuestions::TYPE_DATE, ProcedureQuestions::TYPE_GRID ), true ) ) {
 			return MeasuredQuestionView::html( $p, $answers[ (string) $p['key'] ] ?? '', $invalid );
 		}
@@ -31546,7 +32979,7 @@ final class ApplyForm {
 
 
 
-	private static function clean_answers( array $raw ): array {
+	public static function clean_answers( array $raw ): array {
 		$out = array();
 		foreach ( $raw as $key => $valor ) {
 			if ( is_array( $valor ) ) {
@@ -32514,6 +33947,463 @@ final class PeopleForm {
 
 	private static function day( string $ymd ): string {
 		return implode( '-', array_reverse( explode( '-', $ymd ) ) );
+	}
+}
+}
+
+
+
+
+
+
+
+
+namespace Prc\PublicFront;
+
+use Prc\Access\ProcedureAccess;
+use Prc\Domain\PlanSpec;
+use Prc\Domain\ProcedureQuestions;
+use Prc\Meta\ApplicationMetaKeys;
+use Prc\PostType\ApplicationPostType;
+use Prc\PublicFront\View\PlanView;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+if ( ! class_exists( 'Prc\PublicFront\PlanForm', false ) ) {
+final class PlanForm {
+
+	public const SHORTCODE = 'prc_plan';
+
+	public const ARG_APPLICATION = 'solicitud';
+	public const ARG_ITEM        = 'accion';
+	public const ARG_NOTICE      = 'aviso';
+
+	public const FIELD_OP = 'prc_plan_op';
+
+	public const OP_ADD    = 'add';
+	public const OP_CHANGE = 'change';
+	public const OP_REMOVE = 'remove';
+
+	public const FIELD_APPLICATION = 'prc_plan_application';
+	public const FIELD_ITEM        = 'prc_plan_item';
+	public const FIELD_PRINT       = 'prc_plan_print';
+	public const FIELD_GROUP       = 'prc_plan_group';
+
+
+
+
+
+	public const NONCE_ACTION = 'prc_plan';
+	public const NONCE_FIELD  = '_prc_plan_nonce';
+
+
+
+
+	public const ANCHOR = 'prc-plan-accion';
+
+
+
+
+	public const HISTORY_ANCHOR = 'prc-plan-historial';
+
+
+
+
+
+
+	private const DONE = array(
+		self::OP_ADD    => array( 'accion-alta', 'Acción añadida al plan.' ),
+		self::OP_CHANGE => array( 'accion-cambio', 'Cambios guardados en la acción.' ),
+		self::OP_REMOVE => array( 'accion-baja', 'Acción quitada del plan. Queda en el historial.' ),
+	);
+
+	private const UNCHANGED = 'accion-sin-cambios';
+
+
+
+
+
+
+	private static $rejected = '';
+
+
+
+
+
+
+	private static $invalid = array();
+
+
+
+
+
+
+	private static $stale = false;
+
+
+
+
+
+
+	public static function register(): void {
+		add_shortcode( self::SHORTCODE, array( self::class, 'render' ) );
+		add_action( 'init', array( self::class, 'handle' ), 20 );
+	}
+
+
+
+
+
+
+
+
+	public static function url( int $application_id, array $args = array() ): string {
+		return Shell::url( 'plan', array( self::ARG_APPLICATION => $application_id ) + $args );
+	}
+
+
+
+
+
+
+
+	public static function link( int $application_id ): string {
+		return ProcedureAccess::can_view_plan( get_current_user_id(), $application_id ) ? self::url( $application_id ) : '';
+	}
+
+
+
+
+
+
+
+
+
+	public static function nonce_action( string $op, int $application_id ): string {
+		return self::NONCE_ACTION . '_' . $op . '_' . $application_id;
+	}
+
+
+
+
+
+
+	public static function handle(): void {
+		$op = self::posted_op();
+		if ( ! isset( self::DONE[ $op ] ) || ! is_user_logged_in() ) {
+			return;
+		}
+		if ( ! self::nonce_ok() ) {
+			self::$rejected = 'El formulario estuvo abierto demasiado tiempo y el envío caducó. Vuelva a enviarlo.';
+			return;
+		}
+
+		$solicitud = self::posted_application();
+		$accion    = absint( self::field( self::FIELD_ITEM ) );
+		$huella    = self::field( self::FIELD_PRINT );
+		if ( self::OP_ADD === $op ) {
+			$res = Plan::add( $solicitud, self::row() );
+		} elseif ( self::OP_CHANGE === $op ) {
+			$res = Plan::change( $solicitud, $accion, $huella, self::row() );
+		} else {
+			$res = Plan::remove( $solicitud, $accion, $huella );
+		}
+		if ( ! $res['ok'] ) {
+			self::$rejected = $res['error'];
+			self::$invalid  = $res['fields'];
+			self::$stale    = $res['stale'];
+			return;
+		}
+		Shell::leave( self::url( $solicitud, array( self::ARG_NOTICE => $res['changed'] ? self::DONE[ $op ][0] : self::UNCHANGED ) ) );
+	}
+
+
+
+
+
+
+	private static function row(): array {
+		if ( ! self::nonce_ok() ) {
+			return array(
+				'group'   => '',
+				'answers' => array(),
+			);
+		}
+
+		$crudas = isset( $_POST[ ApplyForm::FIELD_ANSWERS ] ) ? wp_unslash( $_POST[ ApplyForm::FIELD_ANSWERS ] ) : array();
+		return array(
+			'group'   => sanitize_key( self::field( self::FIELD_GROUP ) ),
+			'answers' => ApplyForm::clean_answers( is_array( $crudas ) ? $crudas : array() ),
+		);
+	}
+
+
+
+
+
+
+
+	private static function field( string $nombre ): string {
+		if ( ! self::nonce_ok() ) {
+			return '';
+		}
+
+		return isset( $_POST[ $nombre ] ) && is_string( $_POST[ $nombre ] )
+			? trim( sanitize_text_field( wp_unslash( $_POST[ $nombre ] ) ) ) : '';
+
+	}
+
+
+
+
+
+
+	private static function nonce_ok(): bool {
+		return isset( $_POST[ self::NONCE_FIELD ] ) && is_string( $_POST[ self::NONCE_FIELD ] )
+			&& false !== wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST[ self::NONCE_FIELD ] ) ), self::nonce_action( self::posted_op(), self::posted_application() ) );
+	}
+
+
+
+
+
+
+
+	private static function posted_op(): string {
+
+		return isset( $_POST[ self::FIELD_OP ] ) && is_string( $_POST[ self::FIELD_OP ] ) ? sanitize_key( wp_unslash( $_POST[ self::FIELD_OP ] ) ) : '';
+	}
+
+
+
+
+
+
+	private static function posted_application(): int {
+
+		return isset( $_POST[ self::FIELD_APPLICATION ] ) && is_string( $_POST[ self::FIELD_APPLICATION ] ) ? absint( wp_unslash( $_POST[ self::FIELD_APPLICATION ] ) ) : 0;
+	}
+
+
+
+
+
+
+	public static function model(): array {
+
+		$solicitud = absint( wp_unslash( $_GET[ self::ARG_APPLICATION ] ?? 0 ) );
+		$accion    = absint( wp_unslash( $_GET[ self::ARG_ITEM ] ?? 0 ) );
+		$hecho     = sanitize_key( wp_unslash( (string) ( $_GET[ self::ARG_NOTICE ] ?? '' ) ) );
+
+		$user_id = get_current_user_id();
+
+
+		if ( ApplicationPostType::POST_TYPE !== get_post_type( $solicitud ) || ! ProcedureAccess::can_view_plan( $user_id, $solicitud ) ) {
+			return array( 'aviso' => 'Esa solicitud no existe o no es de su centro, o su procedimiento no pide plan de trabajo.' );
+		}
+
+		$procedure_id = (int) wp_get_post_parent_id( $solicitud );
+		$spec         = Plan::spec( $procedure_id );
+		$grupos       = array_column( Plan::groups( $procedure_id ), 'label', 'key' );
+		$filas        = Plan::items( $solicitud );
+		$porque       = ProcedureAccess::why_not_plan( $user_id, $solicitud );
+		$propia       = ProcedureAccess::can_view_application( $user_id, $solicitud, ProcedureAccess::VIEW_OWN );
+		$quitadas     = Plan::items( $solicitud, true );
+
+
+		$vista   = $filas[ $accion ] ?? $quitadas[ $accion ] ?? null;
+		$editada = '' === $porque ? ( $filas[ $accion ] ?? null ) : null;
+
+
+
+
+		$tecleado = '' !== self::$rejected && ! self::$stale && self::nonce_ok() ? self::row() : null;
+
+		return array(
+			'aviso'          => '',
+			'application_id' => $solicitud,
+			'title'          => (string) get_post_field( 'post_title', $procedure_id ),
+			'centre'         => trim( (string) get_post_meta( $solicitud, ApplicationMetaKeys::CENTRE_NAME, true ) . ' (' . (string) get_post_meta( $solicitud, ApplicationMetaKeys::CENTRE_CODE, true ) . ')' ),
+			'back'           => $propia ? Shell::url( 'mine' ) : '',
+			'url'            => self::url( $solicitud ),
+			'fields'         => $spec['fields'],
+			'groups'         => $grupos,
+			'rows'           => self::rows( $solicitud, $filas, $spec['fields'], $grupos, '' === $porque ? self::ANCHOR : self::HISTORY_ANCHOR ),
+			'max'            => PlanSpec::MAX_ITEMS,
+			'can_edit'       => '' === $porque,
+
+			'why'            => $propia ? $porque : '',
+			'flash'          => self::flash( $hecho ),
+			'invalid'        => self::$invalid,
+			'viewing'        => null !== $vista ? (int) $vista['id'] : 0,
+			'editing'        => null !== $editada ? (int) $editada['id'] : 0,
+			'print'          => null !== $editada ? (string) $editada['print'] : '',
+			'form'           => $tecleado ?? ( null !== $editada
+				? array(
+					'group'   => (string) $editada['group'],
+					'answers' => (array) $editada['answers'],
+				)
+				: array(
+					'group'   => '',
+					'answers' => array(),
+				) ),
+			'history'        => null !== $vista ? self::history( (int) $vista['id'] ) : array(),
+			'removed'        => self::removed( $solicitud, $quitadas ),
+		);
+	}
+
+
+
+
+
+
+
+
+
+
+
+	private static function rows( int $solicitud, array $filas, array $fields, array $grupos, string $anchor ): array {
+		$orden = array_flip( array_keys( $grupos ) );
+		uasort( $filas, static fn( array $a, array $b ): int => array( $orden[ $a['group'] ] ?? -1, $a['id'] ) <=> array( $orden[ $b['group'] ] ?? -1, $b['id'] ) );
+
+		$rows = array();
+		foreach ( $filas as $id => $fila ) {
+			$rows[] = array(
+				'id'    => (int) $id,
+				'title' => self::name( $fila ),
+				'group' => (string) ( $grupos[ $fila['group'] ] ?? '' ),
+				'print' => (string) $fila['print'],
+				'data'  => self::data( $fields, (array) $fila['answers'] ),
+				'edit'  => self::url( $solicitud, array( self::ARG_ITEM => (int) $id ) ) . '#' . $anchor,
+			);
+		}
+		return $rows;
+	}
+
+
+
+
+
+
+
+	private static function name( array $fila ): string {
+		return '' !== (string) $fila['title'] ? (string) $fila['title'] : 'Acción sin nombre';
+	}
+
+
+
+
+
+
+
+
+
+	private static function removed( int $application_id, array $filas ): array {
+		$out = array();
+		foreach ( $filas as $id => $fila ) {
+
+			$baja  = self::history( (int) $id )[0] ?? array();
+			$out[] = array(
+				'title'   => self::name( $fila ),
+				'when'    => (string) ( $baja['when'] ?? '' ),
+				'who'     => (string) ( $baja['who'] ?? '' ),
+				'history' => self::url( $application_id, array( self::ARG_ITEM => (int) $id ) ) . '#' . self::HISTORY_ANCHOR,
+			);
+		}
+		return $out;
+	}
+
+
+
+
+
+
+
+
+	private static function data( array $fields, array $answers ): array {
+		$out = array();
+		foreach ( $fields as $campo ) {
+			$respuesta = $answers[ (string) $campo['key'] ] ?? null;
+			if ( ProcedureQuestions::is_answer( $respuesta ) ) {
+				$out[] = array(
+					'label' => (string) $campo['label'],
+					'text'  => ProcedureQuestions::as_text( $campo, $respuesta ),
+				);
+			}
+		}
+		return $out;
+	}
+
+
+
+
+
+
+
+	private static function history( int $item_id ): array {
+		$dice = array(
+			Plan::ADDED   => 'Añadió la acción',
+			Plan::REMOVED => 'Quitó la acción',
+		);
+		$out  = array();
+		foreach ( Plan::history( $item_id ) as $entrada ) {
+			$quien = get_userdata( (int) $entrada['user'] );
+			$out[] = array(
+				'when' => (string) get_date_from_gmt( (string) $entrada['at'], 'd-m-Y H:i' ),
+				'who'  => false !== $quien ? (string) $quien->display_name : 'Una cuenta que ya no existe',
+				'what' => $dice[ $entrada['event'] ] ?? ( array() !== $entrada['fields'] ? 'Cambió ' . implode( ', ', $entrada['fields'] ) : 'Guardó la acción' ),
+			);
+		}
+		return $out;
+	}
+
+
+
+
+
+
+
+	private static function flash( string $hecho ): array {
+		if ( '' !== self::$rejected ) {
+			return array(
+				'tipo'  => 'error',
+				'texto' => self::$rejected,
+			);
+		}
+		if ( self::UNCHANGED === $hecho ) {
+			return array(
+				'tipo'  => 'aviso',
+				'texto' => 'La acción ya tenía esos datos: no había nada que cambiar.',
+			);
+		}
+		$textos = array_column( self::DONE, 1, 0 );
+		return array(
+			'tipo'  => isset( $textos[ $hecho ] ) ? 'ok' : '',
+			'texto' => (string) ( $textos[ $hecho ] ?? '' ),
+		);
+	}
+
+
+
+
+
+
+
+	public static function render( $atts = array() ): string {
+		unset( $atts );
+		Assets::enqueue();
+		return PlanView::html( self::model() );
 	}
 }
 }
@@ -33613,22 +35503,39 @@ final class MyCentreView {
 				<td class="prc-celda" data-rotulo="Coordinador/a"><?php echo self::value( (string) $fila['coordinator'] );?></td>
 			<?php endif; ?>
 			<td class="prc-celda" data-rotulo="Opciones"><?php echo self::value( implode( '<br>', $opciones ), false );?></td>
-			<td class="prc-celda prc-celda--revision" data-rotulo="Revisión">
-				<span class="<?php echo esc_attr( Assets::state_class( (string) $fila['review'] ) ); ?>"><?php echo esc_html( (string) $fila['review_label'] ); ?></span>
-				<?php if ( '' !== (string) $fila['note'] ) : ?>
-					<span class="prc-nota-revision"><?php echo esc_html( (string) $fila['note'] ); ?></span>
-				<?php endif; ?>
-				<?php if ( '' !== (string) $fila['url'] ) : ?>
-					<a class="prc-ver-solicitud" href="<?php echo esc_url( (string) $fila['url'] ); ?>">Ver la solicitud</a>
-				<?php endif; ?>
-				<?php if ( '' !== (string) ( $fila['late'] ?? '' ) ) : ?>
-					<span class="prc-nota-revision"><?php echo esc_html( (string) $fila['late'] ); ?></span>
-				<?php endif; ?>
-			</td>
+			<?php echo self::review_cell( $fila );?>
 			<?php echo $personas ? self::people_cell( $fila ) : '';?>
 		</tr>
 		<?php
 		return (string) ob_get_clean();
+	}
+
+
+
+
+
+
+
+
+
+	private static function review_cell( array $fila ): string {
+		$out = '<td class="prc-celda prc-celda--revision" data-rotulo="Revisión">'
+			. '<span class="' . esc_attr( Assets::state_class( (string) $fila['review'] ) ) . '">' . esc_html( (string) $fila['review_label'] ) . '</span> ';
+		if ( '' !== (string) $fila['note'] ) {
+			$out .= '<span class="prc-nota-revision">' . esc_html( (string) $fila['note'] ) . '</span> ';
+		}
+		foreach ( array(
+			'url'      => 'Ver la solicitud',
+			'plan_url' => 'Plan de trabajo',
+		) as $clave => $rotulo ) {
+			if ( '' !== (string) ( $fila[ $clave ] ?? '' ) ) {
+				$out .= '<a class="prc-ver-solicitud" href="' . esc_url( (string) $fila[ $clave ] ) . '">' . esc_html( $rotulo ) . '</a> ';
+			}
+		}
+		if ( '' !== (string) ( $fila['late'] ?? '' ) ) {
+			$out .= '<span class="prc-nota-revision">' . esc_html( (string) $fila['late'] ) . '</span>';
+		}
+		return $out . '</td>';
 	}
 
 
@@ -33965,6 +35872,8 @@ final class MyCentre {
 
 
 			'late'         => ApplicationActions::late_notice( (int) $application->ID ),
+
+			'plan_url'     => PlanForm::link( (int) $application->ID ),
 		);
 	}
 
@@ -37177,6 +39086,7 @@ use Prc\Meta\ApplicationMetaRegistration;
 use Prc\Meta\ProcedureMetaRegistration;
 use Prc\Notifications\Mailer;
 use Prc\PostType\ApplicationPostType;
+use Prc\PostType\PlanItemPostType;
 use Prc\PostType\ProcedurePostType;
 use Prc\PublicFront\ApplicationExport;
 use Prc\PublicFront\ApplicationHistory;
@@ -37193,6 +39103,8 @@ use Prc\PublicFront\Home;
 use Prc\PublicFront\MyCentre;
 use Prc\PublicFront\Observe;
 use Prc\PublicFront\PeopleForm;
+use Prc\PublicFront\Plan;
+use Prc\PublicFront\PlanForm;
 use Prc\PublicFront\ProcedureEditor;
 use Prc\PublicFront\ProcedureView;
 use Prc\PublicFront\ReceiptSignature;
@@ -37249,6 +39161,10 @@ final class App {
 		PeopleForm::class,
 
 
+		Plan::class,
+		PlanForm::class,
+
+
 		ApplicationOperations::class,
 		ApplicationHistory::class,
 		WithdrawForm::class,
@@ -37282,6 +39198,7 @@ final class App {
 		add_action( 'init', array( ProcedureTaxonomies::class, 'register' ), 9 );
 		add_action( 'init', array( ProcedurePostType::class, 'register' ), 10 );
 		add_action( 'init', array( ApplicationPostType::class, 'register' ), 10 );
+		add_action( 'init', array( PlanItemPostType::class, 'register' ), 10 );
 		add_action( 'init', array( ProcedurePostType::class, 'grant_caps_to_roles' ), 11 );
 
 		ProcedureMetaRegistration::register();

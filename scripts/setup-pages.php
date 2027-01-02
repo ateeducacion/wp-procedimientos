@@ -44,6 +44,7 @@ if ( ! function_exists( 'prc_page_titles' ) ) {
 			'editor'    => 'Editar procedimiento',
 			'apply'     => 'Solicitud',
 			'mine'      => 'Solicitudes de mi centro',
+			'plan'      => 'Plan de trabajo',
 			'observe'   => 'Consulta de solicitudes',
 			'help'      => 'Ayuda',
 		);

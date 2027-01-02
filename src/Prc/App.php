@@ -18,6 +18,7 @@ use Prc\Meta\ApplicationMetaRegistration;
 use Prc\Meta\ProcedureMetaRegistration;
 use Prc\Notifications\Mailer;
 use Prc\PostType\ApplicationPostType;
+use Prc\PostType\PlanItemPostType;
 use Prc\PostType\ProcedurePostType;
 use Prc\PublicFront\ApplicationExport;
 use Prc\PublicFront\ApplicationHistory;
@@ -34,6 +35,8 @@ use Prc\PublicFront\Home;
 use Prc\PublicFront\MyCentre;
 use Prc\PublicFront\Observe;
 use Prc\PublicFront\PeopleForm;
+use Prc\PublicFront\Plan;
+use Prc\PublicFront\PlanForm;
 use Prc\PublicFront\ProcedureEditor;
 use Prc\PublicFront\ProcedureView;
 use Prc\PublicFront\ReceiptSignature;
@@ -87,6 +90,10 @@ final class App {
 		ApplicationExport::class,
 		ApplyForm::class,
 		PeopleForm::class,
+		// El plan de trabajo: la limpieza al borrar la solicitud y la pantalla
+		// del centro (ADR-0055).
+		Plan::class,
+		PlanForm::class,
 		// Retirar, restaurar, la prórroga y en nombre de un centro: lo que
 		// escriben y su historial, que escucha las acciones (PLAN-0003, PR 9).
 		ApplicationOperations::class,
@@ -122,6 +129,7 @@ final class App {
 		add_action( 'init', array( ProcedureTaxonomies::class, 'register' ), 9 );
 		add_action( 'init', array( ProcedurePostType::class, 'register' ), 10 );
 		add_action( 'init', array( ApplicationPostType::class, 'register' ), 10 );
+		add_action( 'init', array( PlanItemPostType::class, 'register' ), 10 );
 		add_action( 'init', array( ProcedurePostType::class, 'grant_caps_to_roles' ), 11 );
 
 		ProcedureMetaRegistration::register();

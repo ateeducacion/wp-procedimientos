@@ -15,6 +15,7 @@ use Prc\Meta\ApplicationMetaKeys;
 use Prc\Meta\ApplicationMetaRegistration;
 use Prc\Meta\ProcedureMetaRegistration;
 use Prc\PostType\ApplicationPostType;
+use Prc\PostType\PlanItemPostType;
 use Prc\PostType\ProcedurePostType;
 use Prc\PublicFront\ExitSignal;
 use Prc\PublicFront\Shell;
@@ -41,6 +42,7 @@ trait Prc_Fixtures {
 		ProcedureTaxonomies::register();
 		ProcedurePostType::register();
 		ApplicationPostType::register();
+		PlanItemPostType::register();
 		ProcedureMetaRegistration::register_meta();
 		ApplicationMetaRegistration::register_meta();
 		ProcedurePostType::grant_caps_to_roles();

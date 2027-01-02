@@ -116,7 +116,7 @@ migrar nada) y de
 | Rol (slug) | Etiqueta | Quién | Qué ve | Campo de la ficha imprescindible |
 |---|---|---|---|---|
 | `prc_manager` | Gestión de procedimientos | Personal de un ámbito que convoca y gestiona las solicitudes | `gestion-de-procedimientos`, `editar-procedimiento`, y el escritorio acotado a sus ámbitos | **Ámbitos** (`prc_area`): uno o varios. Sin ninguno, no ve ni edita nada |
-| `prc_school_head` | Dirección de centro | Miembro del equipo directivo de un centro | `solicitud`, `mi-centro`, y el botón «Solicitar» en las fichas | **Código de centro**. Sin él, no solicita nada |
+| `prc_school_head` | Dirección de centro | Miembro del equipo directivo de un centro | `solicitud`, `mi-centro`, `plan-de-trabajo` y el botón «Solicitar» en las fichas | **Código de centro**. Sin él, no solicita nada |
 | `prc_observer` | Consulta de solicitudes | Quien acompaña a los centros de una o varias zonas | `consulta-de-solicitudes`, en solo lectura | **Zonas de consulta**: una o varias. Sin ninguna con centros en el catálogo, no ve nada |
 | `administrator` | Administrador | Administración del sitio | Todo, en todos los ámbitos, más «Ajustes» del aplicativo | — |
 
@@ -149,7 +149,7 @@ y van en las secciones siguientes.
 
 | Capacidad | `prc_school_head` | `prc_manager` | `administrator` | Qué abre |
 |---|:-:|:-:|:-:|---|
-| `prc_apply` | ✓ | | | Presentar y editar la solicitud **de su centro**; las páginas `solicitud` y `mi-centro`; el botón «Solicitar» / «Mi solicitud» |
+| `prc_apply` | ✓ | | | Presentar y editar la solicitud **de su centro**; las páginas `solicitud` y `mi-centro`; el botón «Solicitar» / «Mi solicitud»; rellenar el plan de trabajo de su centro en `plan-de-trabajo`, donde el procedimiento lo pide (ADR-0055) |
 | `prc_manage_procedures` | | ✓ | ✓ | Crear, editar, publicar y archivar procedimientos **de sus ámbitos**; la página `gestion-de-procedimientos`; los paneles Datos, Campos adicionales, Participantes, Enlaces y Publicación del taller; el botón «Gestionar» |
 | `prc_review_applications` | | ✓ | ✓ | El panel Solicitudes del taller: ver, admitir, excluir, pedir subsanar con nota y exportar el CSV de esos procedimientos |
 | `prc_manage_all_areas` | | | ✓ | Saltarse el acotado por ámbito, y ver los procedimientos que se han quedado sin ámbito |
